@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { refreshSuppressions } from '../../utils/suppressions';
 import { useWorkspace } from '../../app/WorkspaceContext';
 import { isValidEmail } from '../../utils/leadHelpers';
 import { formatShortDate } from '../../utils/analytics';
@@ -23,8 +24,8 @@ const REASON_LABEL: Record<string, string> = {
 
 /**
  * Addresses MailFlow will never email. The server checks this list before every
- * send. Add people here when they reply "unsubscribe"; one-click unsubscribes
- * from Gmail's button are added automatically.
+ * send. Replies asking to unsubscribe and one-click unsubscribes are added
+ * automatically; add anyone who asks another way.
  */
 export function DoNotContactSetting() {
   const { addToast } = useWorkspace();
@@ -44,6 +45,7 @@ export function DoNotContactSetting() {
       setError("Couldn't load the do-not-contact list.");
       setItems([]);
     } else setItems(data ?? []);
+    void refreshSuppressions();
   }, []);
 
   useEffect(() => {

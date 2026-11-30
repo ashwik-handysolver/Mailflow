@@ -26,6 +26,7 @@ import { PageContainer, PageHeader } from '../layout/PageHeader';
 import { Mail, Plus } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { CardAction } from '../ui/Card';
+import { isBlocked, useSuppressions } from '../../utils/suppressions';
 import { QuickLaunch } from './QuickLaunch';
 import { CampaignsTable } from './CampaignsTable';
 import { DateRangeControl } from './DateRangeControl';
@@ -226,13 +227,16 @@ export function DashboardPage() {
   };
 
   // ----- Act now: ordered by severity, each with why and one direct action -----
-  const followUps = useMemo(() => dueFollowUps(leads), [leads]);
-  const neverContacted = useMemo(() => leads.filter((l) => l.status === 'New' && !l.lastContacted), [leads]);
+  // People who can't be emailed are never a to-do.
+  const blocked = useSuppressions();
+  const reachable = useMemo(() => leads.filter((l) => !isBlocked(blocked, l.email)), [leads, blocked]);
+  const followUps = useMemo(() => dueFollowUps(reachable), [reachable]);
+  const neverContacted = useMemo(() => reachable.filter((l) => l.status === 'New' && !l.lastContacted), [reachable]);
   const interestedWaiting = useMemo(() => {
     const overdue = new Set(followUps.map((l) => l.id));
     const cutoff = Date.now() - INTERESTED_NUDGE_DAYS * 86_400_000;
-    return leads.filter((l) => l.status === 'Interested' && !overdue.has(l.id) && l.lastContacted && new Date(l.lastContacted).getTime() < cutoff);
-  }, [leads, followUps]);
+    return reachable.filter((l) => l.status === 'Interested' && !overdue.has(l.id) && l.lastContacted && new Date(l.lastContacted).getTime() < cutoff);
+  }, [reachable, followUps]);
   const lastContact = (id: string) => {
     const l = leads.find((x) => x.id === id);
     return l?.lastContacted ? formatRelativeTime(l.lastContacted) : 'Never';

@@ -5,6 +5,7 @@ import { supabase } from './lib/supabase';
 import { applyMailboxes, listMailboxes } from './utils/mailboxes';
 import { setRealSending } from './services/emailProvider';
 import { clearDeliveryEvents, refreshDeliveryEvents } from './utils/deliveryEvents';
+import { clearSuppressions, refreshSuppressions } from './utils/suppressions';
 import { Menu as MenuIcon, PenSquare } from 'lucide-react';
 import { AppProvider, useNavigation, useWorkspace } from './app/WorkspaceContext';
 import { Logo, Sidebar } from './components/layout/Sidebar';
@@ -147,7 +148,10 @@ function SyncGate({ children }: { children: ReactNode }) {
   // Bounces and opens recorded by the server: check now, every 2 minutes, and when the tab regains focus.
   useEffect(() => {
     if (syncStatus === 'local' || syncStatus === 'loading' || syncStatus === 'load-error') return;
-    const pull = () => void refreshDeliveryEvents().then(applyDeliveryEvents);
+    const pull = () => {
+      void refreshDeliveryEvents().then(applyDeliveryEvents);
+      void refreshSuppressions();
+    };
     pull();
     const timer = window.setInterval(pull, 120_000);
     window.addEventListener('focus', pull);
@@ -156,7 +160,13 @@ function SyncGate({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', pull);
     };
   }, [syncStatus === 'local' || syncStatus === 'loading' || syncStatus === 'load-error', applyDeliveryEvents]);
-  useEffect(() => clearDeliveryEvents, []);
+  useEffect(
+    () => () => {
+      clearDeliveryEvents();
+      clearSuppressions();
+    },
+    []
+  );
 
   // Switch to real sending if this account has a working mailbox; back to simulation on sign-out.
   useEffect(() => {

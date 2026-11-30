@@ -26,6 +26,7 @@ import { buildEmailLog, EMAIL_STATE_LABEL, EmailLogRow } from '../../utils/email
 import { inSegment, LEAD_SEGMENTS, LeadSegment } from '../../utils/leadSegments';
 import { FilterChips } from '../ui/Feedback';
 import { PANEL } from '../ui/Card';
+import { blockLabel, isBlocked, useSuppressions } from '../../utils/suppressions';
 import { BulkDock } from './BulkDock';
 import { LeadStatusBadge, LEAD_STATUS_COLOR } from '../common/StatusBadge';
 import { Button, IconButton } from '../ui/Button';
@@ -80,6 +81,7 @@ export function LeadsPage() {
     setNoteFocus(note);
     setDrawerId(id);
   };
+  const blocked = useSuppressions();
   const events = useDeliveryEvents();
   // Most recent email per lead.
   const lastEmail = useMemo(() => {
@@ -388,6 +390,7 @@ export function LeadsPage() {
                             <p className={cn('flex items-center gap-1 truncate text-xs', badEmail ? 'text-danger' : 'text-ink-3')}>
                               {badEmail && <AlertTriangle className="size-3 shrink-0" aria-label="Invalid email" />}
                               <span className="truncate">{lead.email || 'No email'}</span>
+                              <BlockedTag reason={blocked.get(lead.email.toLowerCase())} />
                             </p>
                           </div>
                         </div>
@@ -433,7 +436,8 @@ export function LeadsPage() {
                           <Button
                             variant="ghost"
                             aria-label={`Email ${lead.fullName}`}
-                            title="Send quick email"
+                            title={isBlocked(blocked, lead.email) ? 'On your do-not-contact list' : 'Send quick email'}
+                            disabled={isBlocked(blocked, lead.email)}
                             size="sm"
                             onClick={() => openQuick({ leadIds: [lead.id] })}
                             className="active:translate-y-px focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
@@ -543,6 +547,11 @@ function readTouchPref(): boolean {
   } catch {
     return true;
   }
+}
+
+function BlockedTag({ reason }: { reason?: string }) {
+  if (!reason) return null;
+  return <span className="shrink-0 rounded bg-danger-soft px-1.5 text-[11px] font-medium leading-4 text-danger">{blockLabel(reason)}</span>;
 }
 
 /** The last template sent to a lead, and what happened to it. */

@@ -7,6 +7,7 @@ import { EmailTemplate, Lead } from '../../types/outreach';
 import { getFiles } from '../../utils/attachmentStore';
 import { isValidEmail } from '../../utils/leadHelpers';
 import { personalizeEmail, stripHtml } from '../../utils/personalization';
+import { isBlocked, useSuppressions } from '../../utils/suppressions';
 import { cn } from '../../lib/cn';
 import { EmailPreview } from '../common/EmailPreview';
 import { Button } from '../ui/Button';
@@ -46,8 +47,10 @@ export function QuickComposer({
   const busy = useRef(false);
 
   const template = templates.find((t) => t.id === templateId) ?? null;
-  const valid = useMemo(() => leads.filter((l) => isValidEmail(l.email)), [leads]);
-  const skipped = leads.length - valid.length;
+  const blocked = useSuppressions();
+  const valid = useMemo(() => leads.filter((l) => isValidEmail(l.email) && !isBlocked(blocked, l.email)), [leads, blocked]);
+  const blockedCount = leads.filter((l) => isBlocked(blocked, l.email)).length;
+  const skipped = leads.length - valid.length - blockedCount;
   const lead = valid[Math.min(index, valid.length - 1)];
   const hasSignature = stripHtml(settings.defaultSignatureHtml).length > 0;
   const withSignature = Boolean(settings.includeSignatureByDefault && hasSignature);
@@ -132,6 +135,12 @@ export function QuickComposer({
         />
       </div>
 
+      {blockedCount > 0 && (
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-warning">
+          <AlertTriangle className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          {blockedCount === 1 ? '1 lead is' : blockedCount + ' leads are'} on your do-not-contact list and will be skipped.
+        </p>
+      )}
       {skipped > 0 && (
         <p className="mt-3 flex items-center gap-1.5 text-xs text-warning">
           <AlertTriangle className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />

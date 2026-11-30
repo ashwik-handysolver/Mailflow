@@ -12,11 +12,13 @@ import { cn } from '../../../lib/cn';
 
 interface AudienceStepProps {
   leads: Lead[];
+  /** Leads left out because they are on the do-not-contact list. */
+  hiddenCount?: number;
   recipientIds: string[];
   onChange: (ids: string[]) => void;
 }
 
-export function AudienceStep({ leads, recipientIds, onChange }: AudienceStepProps) {
+export function AudienceStep({ leads, hiddenCount = 0, recipientIds, onChange }: AudienceStepProps) {
   const [view, setView] = useState<'all' | 'selected'>(recipientIds.length > 0 ? 'selected' : 'all');
   const [search, setSearch] = useState('');
   const [statuses, setStatuses] = useState<LeadStatus[]>([]);
@@ -90,6 +92,12 @@ export function AudienceStep({ leads, recipientIds, onChange }: AudienceStepProp
           onToggle={(v) => setIndustries((c) => toggleIn(c, v))}
         />
       </div>
+
+      {hiddenCount > 0 && (
+        <p className="text-xs text-ink-3">
+          {hiddenCount === 1 ? '1 lead is' : `${hiddenCount} leads are`} hidden because they unsubscribed, bounced or are on your do-not-contact list.
+        </p>
+      )}
 
       {invalidSelected.length > 0 && (
         <Callout

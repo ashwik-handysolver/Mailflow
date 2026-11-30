@@ -6,6 +6,7 @@ import { EmailStyle } from '../../utils/emailTheme';
 import { useCampaignSend } from '../../services/useCampaignSend';
 import { ComposeRequest, useNavigation, useWorkspace } from '../../app/WorkspaceContext';
 import { personalizeEmail, stripHtml } from '../../utils/personalization';
+import { isBlocked, useSuppressions } from '../../utils/suppressions';
 import { isValidEmail } from '../../utils/leadHelpers';
 import { checkAttachments, PendingAttachment, toMeta } from '../../utils/attachments';
 import { useEmailProvider } from '../../services/emailProvider';
@@ -130,9 +131,10 @@ export function ComposerPage({ request }: { request: ComposeRequest }) {
   const sendingRef = useRef(false);
 
   // ----- Derived data -----
+  const blocked = useSuppressions();
   const recipients = useMemo(
-    () => recipientIds.map((id) => leads.find((l) => l.id === id)).filter((l): l is Lead => Boolean(l)),
-    [recipientIds, leads]
+    () => recipientIds.map((id) => leads.find((l) => l.id === id)).filter((l): l is Lead => Boolean(l) && !isBlocked(blocked, l!.email)),
+    [recipientIds, leads, blocked]
   );
   const selectedTemplate = choice && choice !== 'scratch' ? templates.find((t) => t.id === choice) ?? null : null;
   const signatureHtml = includeSignature && hasSignature ? settings.defaultSignatureHtml : undefined;
@@ -361,7 +363,7 @@ export function ComposerPage({ request }: { request: ComposeRequest }) {
           />
         ) : (
           <>
-            {step === 1 && <AudienceStep leads={leads} recipientIds={recipientIds} onChange={setRecipientIds} />}
+            {step === 1 && <AudienceStep leads={leads.filter((l) => !isBlocked(blocked, l.email))} hiddenCount={leads.filter((l) => isBlocked(blocked, l.email)).length} recipientIds={recipients.map((l) => l.id)} onChange={setRecipientIds} />}
             {step === 2 && (
               <MessageStep
                 templates={templates}

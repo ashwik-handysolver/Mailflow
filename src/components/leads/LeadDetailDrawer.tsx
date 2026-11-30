@@ -1,5 +1,6 @@
 import { KeyboardEvent, ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigation, useWorkspace } from '../../app/WorkspaceContext';
+import { blockLabel, useSuppressions } from '../../utils/suppressions';
 import { useDeliveryEvents } from '../../utils/deliveryEvents';
 import { buildEmailLog, friendlyReason } from '../../utils/emailLog';
 import { formatWhen } from '../campaigns/EmailList';
@@ -55,6 +56,7 @@ function DrawerBody({
   setBusy,
 }: LeadDetailDrawerProps & { lead: Lead; busy: boolean; setBusy: (b: boolean) => void }) {
   const [quick, setQuick] = useState(false);
+  const blockReason = useSuppressions().get(lead.email.trim().toLowerCase());
   const save = (field: EditableField) => (value: string) => onUpdate(lead.id, { [field]: value });
 
   return (
@@ -85,12 +87,17 @@ function DrawerBody({
             <X />
           </IconButton>
         </div>
+        {blockReason && (
+          <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">
+            {blockLabel(blockReason)}. MailFlow won't email this address. Change this in Settings under Do-not-contact list.
+          </p>
+        )}
         <div className="mt-4 flex items-center gap-2">
           <Button
             variant="primary"
             className="flex-1"
             aria-expanded={quick}
-            disabled={busy}
+            disabled={busy || Boolean(blockReason)}
             leadingIcon={<Zap className="text-orange-500 dark:text-orange-600" strokeWidth={1.75} />}
             onClick={() => setQuick((v) => !v)}
           >
