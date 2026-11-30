@@ -34,8 +34,8 @@ export function PageHeader({ title, description, meta, actions, className, wide 
       )}
     >
       <div className="min-w-0">
-        <div className="flex items-center gap-2.5">
-          <h1 className="truncate text-[22px] font-semibold leading-8 tracking-[-0.02em] text-ink sm:text-2xl">{title}</h1>
+        <div className="flex flex-wrap items-center gap-x-3">
+          <h1 className="max-w-full truncate text-[22px] font-semibold leading-8 tracking-[-0.02em] text-ink sm:text-2xl">{title}</h1>
           {meta}
         </div>
         {description && <p className="mt-0.5 text-ui text-ink-3">{description}</p>}

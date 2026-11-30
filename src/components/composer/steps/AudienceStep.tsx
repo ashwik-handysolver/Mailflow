@@ -150,7 +150,7 @@ export function AudienceStep({ leads, recipientIds, onChange }: AudienceStepProp
                       aria-hidden="true"
                       className={cn(
                         'flex size-4 shrink-0 items-center justify-center rounded-[4px] border',
-                        isSel ? 'border-accent bg-accent text-white' : 'border-line-strong bg-surface'
+                        isSel ? 'border-accent bg-accent text-on-accent' : 'border-line-strong bg-surface'
                       )}
                     >
                       {isSel && <Check className="size-3" strokeWidth={3} />}

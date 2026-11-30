@@ -1,7 +1,6 @@
 import { Fragment, ReactNode, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronRight, ListFilter, Search } from 'lucide-react';
 import { Campaign, CampaignStatus } from '../../types/outreach';
-import { Badge, BadgeTone } from '../ui/Badge';
 import { CARD } from '../ui/Card';
 import { Menu } from '../ui/Menu';
 import { formatFullDateTime, formatShortDate } from '../../utils/analytics';
@@ -82,7 +81,7 @@ function toTableRows(rows: CampaignRow[]): TableRow[] {
   });
 }
 
-const STATUS_TONE: Record<CampaignStatus, BadgeTone> = { Completed: 'success', Partial: 'warning', Failed: 'danger', Simulated: 'neutral' };
+const STATUS_DOT: Record<CampaignStatus, string> = { Completed: 'bg-emerald-500', Partial: 'bg-amber-500', Failed: 'bg-rose-500', Simulated: 'bg-ink-4' };
 const STATUS_HINT: Record<CampaignStatus, string> = {
   Completed: 'All emails were accepted for delivery',
   Partial: 'Some recipients failed',
@@ -90,12 +89,13 @@ const STATUS_HINT: Record<CampaignStatus, string> = {
   Simulated: 'Sent through the simulator; no real email left MailFlow',
 };
 
-/** Campaign status as a chip in its own column. */
+/** Campaign status: a dot and plain text, in its own column. */
 export function StatusChip({ status }: { status: CampaignStatus }) {
   return (
-    <Badge tone={STATUS_TONE[status]} dot title={STATUS_HINT[status]}>
+    <span title={STATUS_HINT[status]} className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-ink-2">
+      <span className={cn('size-1.5 shrink-0 rounded-full', STATUS_DOT[status])} aria-hidden="true" />
       {status}
-    </Badge>
+    </span>
   );
 }
 
@@ -209,14 +209,14 @@ export function CampaignsTable({ rows, onOpen, limit = 8, onViewAll, hideTitle, 
     return (
       <th
         scope="col"
-        className={cn('h-9 px-3 text-xs font-normal text-ink-3', className)}
+        className={cn('h-8 px-3 text-[11px] font-medium uppercase tracking-wider text-ink-3', className)}
         aria-sort={key ? (active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
       >
         {key ? (
           <button
             type="button"
             onClick={() => setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }))}
-            className={cn('inline-flex items-center gap-1 hover:text-ink focus-visible:outline-none focus-visible:text-ink', active && 'text-ink')}
+            className={cn('inline-flex items-center gap-1 uppercase tracking-wider hover:text-ink focus-visible:outline-none focus-visible:text-ink', active && 'text-ink')}
           >
             {label}
             {active && (sort.dir === 'desc' ? <ArrowDown className="size-3" /> : <ArrowUp className="size-3" />)}
@@ -239,7 +239,7 @@ export function CampaignsTable({ rows, onOpen, limit = 8, onViewAll, hideTitle, 
     const recipients = isGroup ? t.recipients : c.campaign.recipientCount;
     return (
       <>
-        <td className="px-3 text-right tabular-nums text-ink">{recipients}</td>
+        <td className={cn('px-3 text-right tabular-nums text-ink', card && 'xl:hidden 2xl:table-cell')}>{recipients}</td>
         <td className="px-3 text-right">
           <RateCell rate={deliveryR} num={s.delivered} den={s.sent} bar="var(--color-series-delivered)" />
         </td>
@@ -255,10 +255,10 @@ export function CampaignsTable({ rows, onOpen, limit = 8, onViewAll, hideTitle, 
 
   return (
     <section aria-label="Campaigns" className={cn(card && cn(CARD, 'overflow-hidden'))}>
-      <header className={cn('flex flex-wrap items-center gap-3', card ? 'px-5 pb-3 pt-5' : 'mb-2.5', hideTitle ? 'justify-end' : 'justify-between')}>
+      <header className={cn('flex flex-wrap items-center gap-3', card ? 'px-5 pb-2 pt-4' : 'mb-2.5', hideTitle ? 'justify-end' : 'justify-between')}>
         {!hideTitle && (
           <div className="flex items-center gap-1.5">
-            <h2 className={cn('tracking-[-0.01em] text-ink', card ? 'text-heading font-semibold' : 'text-[15px] font-medium')}>{onViewAll ? 'Recent campaigns' : 'Campaigns'}</h2>
+            <h2 className={cn('tracking-[-0.01em] text-ink', card ? 'text-sm font-medium' : 'text-[15px] font-medium')}>{onViewAll ? 'Recent campaigns' : 'Campaigns'}</h2>
           </div>
         )}
         {onViewAll ? (
@@ -329,9 +329,10 @@ export function CampaignsTable({ rows, onOpen, limit = 8, onViewAll, hideTitle, 
             <div className="hidden overflow-x-auto scrollbar-thin md:block">
               <table className="w-full text-ui">
                 <thead>
-                  <tr className={cn('border-b border-line text-left', card && 'border-t bg-subtle/40')}>
+                  <tr className={cn('border-b border-line text-left', '')}>
                     {th(null, 'Campaign', edgeL)}
-                    {th('recipients', 'Recipients', 'text-right')}
+                    {/* In the narrow dashboard column, delivered/opens already show their totals. */}
+                    {th('recipients', 'Recipients', cn('text-right', card && 'xl:hidden 2xl:table-cell'))}
                     {th('delivered', 'Delivered', 'text-right')}
                     {th('openRate', 'Opens', 'hidden text-right md:table-cell')}
                     {th('bounceRate', 'Bounces', 'hidden text-right sm:table-cell')}
@@ -350,9 +351,9 @@ export function CampaignsTable({ rows, onOpen, limit = 8, onViewAll, hideTitle, 
                       <Fragment key={r.key}>
                         <tr
                           onClick={() => openRow(r)}
-                          className="group h-14 cursor-pointer border-b border-line/70 transition-colors last:border-b-0 hover:bg-subtle/50"
+                          className="group h-13 cursor-pointer border-b border-line transition-all duration-150 ease-out last:border-b-0 hover:bg-subtle/60"
                         >
-                          <td className={cn('w-full max-w-0 pr-3', edgeL)}>
+                          <td className={cn('w-full min-w-40 max-w-0 pr-3', edgeL)}>
                             <button
                               type="button"
                               aria-expanded={isGroup ? open : undefined}

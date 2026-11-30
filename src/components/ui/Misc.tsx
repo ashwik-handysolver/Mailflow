@@ -108,6 +108,8 @@ interface SegmentedControlProps<T extends string | number> {
   options: { value: T; label: ReactNode; count?: number }[];
   ariaLabel: string;
   size?: 'sm' | 'md';
+  /** 'pill' sits in a soft track with a raised active segment. */
+  variant?: 'plain' | 'pill';
 }
 
 export function SegmentedControl<T extends string | number>({
@@ -116,12 +118,14 @@ export function SegmentedControl<T extends string | number>({
   options,
   ariaLabel,
   size = 'md',
+  variant = 'plain',
 }: SegmentedControlProps<T>) {
+  const pill = variant === 'pill';
   return (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="inline-flex items-center gap-0.5 shrink-0"
+      className={cn('inline-flex shrink-0 items-center gap-0.5', pill && 'rounded-full bg-muted/60 p-0.5')}
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -133,9 +137,10 @@ export function SegmentedControl<T extends string | number>({
             aria-checked={active}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'inline-flex items-center gap-1.5 whitespace-nowrap rounded-[5px] font-medium transition-colors duration-100',
+              'inline-flex items-center gap-1.5 whitespace-nowrap font-medium transition-all duration-150 ease-out',
+              pill ? 'rounded-full' : 'rounded-[5px]',
               size === 'sm' ? 'h-6 px-2 text-xs' : 'h-7 px-2.5 text-ui',
-              active ? 'bg-subtle text-ink' : 'text-ink-3 hover:text-ink'
+              active ? (pill ? 'bg-surface text-ink shadow-sm dark:bg-zinc-700' : 'bg-subtle text-ink') : 'text-ink-3 hover:text-ink'
             )}
           >
             {opt.label}

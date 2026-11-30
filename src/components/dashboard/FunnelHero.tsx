@@ -1,13 +1,11 @@
-import { ReactNode } from 'react';
-import { CircleCheck, Eye, MailX, Send } from 'lucide-react';
+import { ReactNode, useState } from 'react';
 import { cn } from '../../lib/cn';
-import { DayPoint, Summary } from '../../utils/outreachAnalytics';
-import { Badge, BadgeTone } from '../ui/Badge';
-import { Card, CardHeader, CARD } from '../ui/Card';
-import { InfoTip } from '../ui/InfoTip';
-import { OutreachChart, VOLUME_LEGEND } from './OutreachChart';
+import { DayPoint, pct, Summary } from '../../utils/outreachAnalytics';
+import { Button } from '../ui/Button';
+import { Card, CARD } from '../ui/Card';
+import { BOUNCE_LIMIT, OutreachChart, VOLUME_LEGEND } from './OutreachChart';
 
-/** Below this denominator a rate is shown as a fraction ("1 of 1"), not a percentage. */
+/** Below this many emails a rate is too noisy to read much into. */
 export const LOW_SAMPLE = 10;
 
 export type FunnelStage = 'sent' | 'delivered' | 'opened' | 'bounced' | 'failed';
@@ -15,72 +13,76 @@ export type FunnelStage = 'sent' | 'delivered' | 'opened' | 'bounced' | 'failed'
 /** "86%" with enough data, otherwise "6 of 7" so a tiny sample never looks like a strong result. */
 export function rateText(num: number, den: number): string {
   if (den === 0) return '—';
-  return den < LOW_SAMPLE ? `${num} of ${den}` : `${((num / den) * 100).toFixed(1)}%`;
+  return den < LOW_SAMPLE ? num + ' of ' + den : rate(num, den);
 }
 
-/** A clickable badge that sits above the card's full-size hit area. */
-function BadgeButton({ tone, children, onClick }: { tone: BadgeTone; children: ReactNode; onClick: () => void }) {
+const rate = (n: number, d: number) => (d > 0 ? pct(n, d)!.toFixed(1) + '%' : '—');
+
+/** Micro-badge that explains a metric when clicked. */
+function Note({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="relative z-10 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-    >
-      <Badge tone={tone} className="cursor-pointer hover:brightness-[0.97]">
-        {children}
-      </Badge>
-    </button>
+    <span className="inline-flex shrink-0" onBlur={() => setOpen(false)} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="relative z-10 rounded-full bg-subtle px-1.5 text-[10px] font-medium leading-4 text-ink-3 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        {label}
+      </button>
+      {open && (
+        <span role="status" className="absolute left-2 top-10 z-40 w-52 rounded-lg border border-line bg-surface px-3 py-2 text-xs font-normal leading-relaxed text-ink-2 shadow-overlay">
+          {children}
+        </span>
+      )}
+    </span>
   );
 }
 
-function KpiCard({
+/** A figure and its ratio. The whole tile opens the emails behind it. */
+function Kpi({
   label,
-  icon,
   tip,
   value,
-  footer,
+  context,
+  aside,
+  tone = 'default',
   onClick,
-  tipAlign = 'start',
 }: {
   label: string;
-  icon: ReactNode;
-  tip: ReactNode;
-  /** Cards in the right-hand column open their tip leftwards so it stays on screen. */
-  tipAlign?: 'start' | 'end';
+  tip?: ReactNode;
   value: string;
-  footer?: ReactNode;
+  context: ReactNode;
+  /** Secondary control that sits above the tile's hit area. */
+  aside?: ReactNode;
+  tone?: 'default' | 'danger';
   onClick?: () => void;
 }) {
   return (
-    <div className={cn(CARD, 'group relative flex min-w-0 flex-col p-5 transition-[border-color,box-shadow]', onClick && 'hover:border-line-strong hover:shadow-float')}>
-      {/* The whole card opens the records; badges and the tip sit above this layer. */}
+    <div className={cn(CARD, 'relative min-w-0 p-4 transition-[border-color] duration-150 ease-out', onClick && 'hover:border-line-strong')}>
       {onClick && (
         <button
           type="button"
           onClick={onClick}
-          aria-label={`${label}: ${value}. View emails`}
+          aria-label={label + ': ' + value + '. View emails'}
           className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         />
       )}
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-ui font-medium text-ink-2">
-          {label}
-          <span className="relative z-10 inline-flex">
-            <InfoTip align={tipAlign}>{tip}</InfoTip>
-          </span>
-        </span>
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-subtle text-ink-3 [&>svg]:size-3.5" aria-hidden="true">
-          {icon}
-        </span>
+      <div className="flex h-4 items-center justify-between gap-2 text-xs font-medium text-ink-3">
+        <span className="whitespace-nowrap">{label}</span>
+        {tip && <Note label="Estimate">{tip}</Note>}
       </div>
-      <span className="mt-3 block text-[28px] font-semibold leading-8 tracking-tight tabular-nums text-ink">{value}</span>
-      {/* One badge + one line of context, same height on every card so the row reads level. */}
-      <div className="mt-3 flex h-[22px] min-w-0 items-center gap-2 whitespace-nowrap text-xs leading-none text-ink-3 [&>*:first-child]:shrink-0 [&>span:last-child:not(:first-child)]:truncate">
-        {footer}
+      <p className={cn('mt-1 text-2xl font-semibold leading-8 tracking-tight tabular-nums', tone === 'danger' ? 'text-danger' : 'text-ink')}>{value}</p>
+      <div className="mt-1 flex h-4 items-center justify-between gap-2 whitespace-nowrap text-xs tabular-nums text-ink-3">
+        <span className="truncate font-mono tracking-tight">{context}</span>
+        {aside && <span className="relative z-10 shrink-0">{aside}</span>}
       </div>
     </div>
   );
 }
+
+const textLink = 'font-medium text-ink-2 underline-offset-2 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
 export function FunnelHero({
   cur,
@@ -104,51 +106,38 @@ export function FunnelHero({
   /** Switches to 7 days; passed only when every send in range happened in the last week. */
   onNarrowRange?: () => void;
 }) {
-  // Nothing sent: one card with the two useful next steps, instead of zeros and an empty chart.
   if (cur.attempted === 0) {
     return (
-      <Card aria-labelledby="funnel-title" className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-subtle text-ink-3" aria-hidden="true">
-            <Send className="size-4" />
-          </span>
-          <div>
-            <h2 id="funnel-title" className="text-heading font-semibold text-ink">
-              No emails sent yet
-            </h2>
-            <p className="mt-0.5 text-ui text-ink-3">Nothing went out between {emptyRangeLabel}.</p>
-          </div>
+      <Card aria-labelledby="funnel-title" className="flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 id="funnel-title" className="text-sm font-medium text-ink">
+            No emails sent in this period
+          </h2>
+          <p className="mt-0.5 text-xs tabular-nums text-ink-3">{emptyRangeLabel}</p>
         </div>
         <div className="flex items-center gap-2">
           {onWiderRange && (
-            <button
-              type="button"
-              onClick={onWiderRange}
-              className="inline-flex h-8 items-center rounded-lg border border-line-strong bg-surface px-3 text-ui font-medium text-ink-2 hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
+            <Button variant="secondary" size="sm" onClick={onWiderRange}>
               Show 90 days
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={onCompose}
-            className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-ui font-medium text-white shadow-xs hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-          >
+          <Button variant="primary" size="sm" onClick={onCompose}>
             Compose email
-          </button>
+          </Button>
         </div>
       </Card>
     );
   }
 
-  const opensTracked = cur.openEligible > 0;
+  const tracked = cur.openEligible > 0;
   const bounced = cur.hardBounces + cur.softBounces;
-  const lowSample = (cur.sent > 0 && cur.sent < LOW_SAMPLE) || (opensTracked && cur.openEligible < LOW_SAMPLE);
+  const overLimit = cur.sent > 0 && pct(cur.hardBounces, cur.sent)! > BOUNCE_LIMIT;
+  const lowSample = cur.sent < LOW_SAMPLE || (tracked && cur.openEligible < LOW_SAMPLE);
   const activeDays = series.filter((p) => p.attempted > 0).length;
   const sparse = series.length > 7 && activeDays <= 3;
-  const summary = `${cur.sent} emails sent, ${cur.delivered} delivered, ${bounced} bounced, ${cur.failed} failed${
-    opensTracked ? `, ${cur.uniqueOpens} of ${cur.openEligible} tracked emails opened` : ''
-  }.`;
+  const summary =
+    cur.sent + ' emails sent, ' + cur.delivered + ' delivered, ' + bounced + ' bounced, ' + cur.failed + ' failed' +
+    (tracked ? ', ' + cur.uniqueOpens + ' of ' + cur.openEligible + ' tracked emails opened.' : '.');
 
   return (
     <section aria-labelledby="funnel-title" className="space-y-4">
@@ -156,138 +145,80 @@ export function FunnelHero({
         Outreach overview
       </h2>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <KpiCard
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Kpi
           label="Sent"
-          icon={<Send />}
-          tip="Accepted by your mail server"
           value={String(cur.sent)}
-          onClick={() => onOpenStage('sent')}
-          footer={
+          context={cur.sent + ' / ' + cur.attempted + (cur.failed > 0 ? '' : ' accepted')}
+          onClick={cur.sent > 0 ? () => onOpenStage('sent') : undefined}
+          aside={
             cur.failed > 0 ? (
-              <>
-                <BadgeButton tone="warning" onClick={() => onOpenStage('failed')}>
-                  {cur.failed} failed
-                </BadgeButton>
-                <span>of {cur.attempted}</span>
-              </>
-            ) : (
-              <>
-                <Badge tone="success">0 failed</Badge>
-                <span>all accepted</span>
-              </>
-            )
+              <button type="button" onClick={() => onOpenStage('failed')} className={textLink}>
+                {cur.failed} failed
+              </button>
+            ) : undefined
           }
         />
-        <KpiCard
+        <Kpi
           label="Delivered"
-          icon={<CircleCheck />}
-          tip="Sent emails that didn't bounce"
-          tipAlign="end"
-          value={String(cur.delivered)}
+          value={rate(cur.delivered, cur.sent)}
+          context={cur.delivered + ' / ' + cur.sent + ' sent'}
           onClick={cur.delivered > 0 ? () => onOpenStage('delivered') : undefined}
-          footer={
-            <>
-              {/* Delivery is good news; only the bounce card carries the warning colours. */}
-              <Badge tone={cur.delivered > 0 ? 'success' : 'neutral'}>{rateText(cur.delivered, cur.sent)}</Badge>
-              <span>of sent</span>
-            </>
-          }
         />
-        <KpiCard
-          label="Opened"
-          icon={<Eye />}
-          tip="Tracked opens, not confirmed reads"
-          value={opensTracked ? String(cur.uniqueOpens) : '—'}
+        <Kpi
+          label="Open rate"
+          tip="Opens are detected by a tracking pixel. Mail apps that preload or block images can inflate or hide them."
+          value={tracked ? rate(cur.uniqueOpens, cur.openEligible) : '—'}
+          context={tracked ? cur.uniqueOpens + ' / ' + cur.openEligible + ' opened' : 'Not tracked'}
           onClick={cur.uniqueOpens > 0 ? () => onOpenStage('opened') : undefined}
-          footer={
-            opensTracked ? (
-              <>
-                <Badge tone={cur.uniqueOpens > 0 ? 'success' : 'neutral'}>{rateText(cur.uniqueOpens, cur.openEligible)}</Badge>
-                <span>of tracked</span>
-              </>
-            ) : (
-              <>
-                <BadgeButton tone="neutral" onClick={onEnableTracking}>
-                  Turn on tracking
-                </BadgeButton>
-                <span>opens off</span>
-              </>
+          aside={
+            tracked ? undefined : (
+              <button type="button" onClick={onEnableTracking} className={textLink}>
+                Turn on
+              </button>
             )
           }
         />
-        <KpiCard
-          label="Bounced"
-          icon={<MailX />}
-          tip="Rejected by the recipient's server. Hard bounces are blocked from future sends."
-          tipAlign="end"
-          value={String(bounced)}
+        <Kpi
+          label="Bounce rate"
+          value={rate(bounced, cur.sent)}
+          context={cur.hardBounces + ' / ' + cur.sent + ' hard'}
+          tone={overLimit ? 'danger' : 'default'}
           onClick={bounced > 0 ? () => onOpenStage('bounced') : undefined}
-          footer={
-            bounced > 0 ? (
-              <>
-                <Badge tone={cur.hardBounces > 0 ? 'danger' : 'warning'}>{rateText(bounced, cur.sent)}</Badge>
-                <span>{cur.hardBounces > 0 ? `${cur.hardBounces} hard` : 'all soft'}</span>
-              </>
-            ) : (
-              <>
-                <Badge tone="success">0%</Badge>
-                <span>no bounces</span>
-              </>
-            )
-          }
         />
       </div>
 
-      <Card className="p-5">
-        <CardHeader
-          title="Sending volume"
-          tip="One bar per day (or week for long ranges). Height is emails sent; segments show what happened to them."
-          meta={null}
-          action={
-            <ul className="hidden items-center gap-4 sm:flex" aria-label="Legend">
-              {VOLUME_LEGEND.map((s) => (
-                <li key={s.key} className="flex items-center gap-1.5 text-xs text-ink-2">
-                  <span className="size-2 rounded-[3px]" style={{ background: s.color }} aria-hidden="true" />
-                  {s.label}
-                </li>
-              ))}
-            </ul>
-          }
-        />
+      <Card aria-label="Sending volume and engagement" className="px-5 pb-4 pt-4">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 className="text-sm font-medium text-ink">Sending volume</h2>
+          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Legend">
+            {VOLUME_LEGEND.map((s) => (
+              <li key={s.key} className="flex items-center gap-1.5 text-xs text-ink-3">
+                <span className="size-1.5 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+                {s.label}
+              </li>
+            ))}
+          </ul>
+        </header>
+        <div className="mt-4 h-[190px]">
+          <OutreachChart points={series} summary={summary} />
+        </div>
         {(lowSample || sparse) && (
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            {lowSample && (
-              <Badge tone="neutral" title={`Fewer than ${LOW_SAMPLE} emails, so rates are shown as counts`}>
-                Low sample
-              </Badge>
-            )}
-            {sparse && (
-              <span className="text-xs text-ink-3">
-                Activity on {activeDays} of {series.length} days
-                {onNarrowRange && (
-                  <>
-                    {' · '}
-                    <button type="button" onClick={onNarrowRange} className="font-medium text-ink-2 underline-offset-2 hover:text-ink hover:underline">
-                      View last 7 days
-                    </button>
-                  </>
-                )}
-              </span>
-            )}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 border-t border-line pt-2 text-[11px] tabular-nums text-ink-3">
+            <span>{lowSample ? 'Small sample, rates will shift' : ''}</span>
+            <span>
+              {sparse && 'Sent on ' + activeDays + ' of ' + series.length + ' days'}
+              {sparse && onNarrowRange && (
+                <>
+                  {' · '}
+                  <button type="button" onClick={onNarrowRange} className={textLink}>
+                    View 7 days
+                  </button>
+                </>
+              )}
+            </span>
           </div>
         )}
-        <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 sm:hidden" aria-label="Legend">
-          {VOLUME_LEGEND.map((s) => (
-            <li key={s.key} className="flex items-center gap-1.5 text-xs text-ink-2">
-              <span className="size-2 rounded-[3px]" style={{ background: s.color }} aria-hidden="true" />
-              {s.label}
-            </li>
-          ))}
-        </ul>
-        <div className="mt-4 h-[220px]">
-          <OutreachChart points={series} mode="volume" summary={summary} />
-        </div>
       </Card>
     </section>
   );

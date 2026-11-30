@@ -346,7 +346,7 @@ export function ComposerPage({ request }: { request: ComposeRequest }) {
                         className={cn(
                           'flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
                           current
-                            ? 'bg-accent text-white'
+                            ? 'bg-ink text-canvas'
                             : complete
                             ? 'bg-accent-soft text-accent-ink'
                             : 'border border-line-strong text-ink-3'

@@ -7,9 +7,9 @@ import { toLocalIsoDate } from '../../utils/analytics';
 import { DateRange, endOfDay, presetRange, RangePreset, startOfDay } from '../../utils/outreachAnalytics';
 
 const PRESETS: { value: RangePreset; label: string }[] = [
-  { value: 7, label: '7D' },
-  { value: 30, label: '30D' },
-  { value: 90, label: '90D' },
+  { value: 7, label: '7d' },
+  { value: 30, label: '30d' },
+  { value: 90, label: '90d' },
   { value: 'custom', label: 'Custom' },
 ];
 
@@ -81,6 +81,7 @@ export function DateRangeControl({
       <SegmentedControl
         ariaLabel="Date range"
         size="sm"
+        variant="pill"
         value={preset}
         options={PRESETS}
         onChange={(v) => {

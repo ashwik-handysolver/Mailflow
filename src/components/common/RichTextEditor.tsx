@@ -261,7 +261,7 @@ export function RichTextEditor({
                   <button
                     type="button"
                     onClick={handleApplyLink}
-                    className="px-2.5 py-1.5 text-xs font-medium text-white bg-accent rounded-md hover:bg-accent-ink whitespace-nowrap"
+                    className="px-2.5 py-1.5 text-xs font-medium text-canvas bg-ink rounded-md hover:bg-ink/85 whitespace-nowrap"
                   >
                     Apply
                   </button>

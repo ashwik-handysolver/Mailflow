@@ -263,3 +263,25 @@ export function buildActivity(input: {
 
   return groupRepeats(out.sort((a, b) => b.at - a.at));
 }
+
+export type StreamItem = { type: 'lead'; at: number; lead: LeadEngagement } | { type: 'event'; at: number; event: ActivityEntry };
+
+/**
+ * One feed, newest first, saying each thing once: a lead row already carries that
+ * lead's opens, and a bounce event (which has the reason) replaces a bounced lead row.
+ */
+export function mergeStream(leads: LeadEngagement[], events: ActivityEntry[]): StreamItem[] {
+  const opened = new Set(leads.filter((l) => l.opens > 0).map((l) => l.lead.id));
+  const bouncedInFeed = new Set(events.filter((e) => e.kind === 'bounce' && e.leadId).map((e) => e.leadId));
+  const items: StreamItem[] = [];
+  for (const l of leads) {
+    if (l.tier === 5 && bouncedInFeed.has(l.lead.id)) continue;
+    const contacted = l.lead.lastContacted ? new Date(l.lead.lastContacted).getTime() : 0;
+    items.push({ type: 'lead', at: l.lastOpenedAt ?? l.lastSentAt ?? contacted, lead: l });
+  }
+  for (const e of events) {
+    if (e.kind === 'opens' && e.leadId && opened.has(e.leadId)) continue;
+    items.push({ type: 'event', at: e.at, event: e });
+  }
+  return items.sort((a, b) => b.at - a.at);
+}

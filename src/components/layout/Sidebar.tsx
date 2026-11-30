@@ -105,11 +105,11 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
             title={isCollapsed ? 'Compose email' : undefined}
             aria-label="Compose email"
             className={cn(
-              'flex w-full items-center gap-2 rounded-lg bg-accent text-ui font-medium text-white shadow-[0_1px_2px_rgb(0_0_0/0.12),inset_0_1px_0_rgb(255_255_255/0.12)] transition-colors hover:bg-accent-hover active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-nav',
+              'flex w-full items-center gap-2 rounded-lg bg-ink text-sm font-medium text-canvas shadow-sm transition-all duration-150 ease-out hover:bg-ink/85 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-nav',
               isCollapsed ? 'h-9 justify-center' : 'h-9 justify-center px-3'
             )}
           >
-            <PenSquare className="size-4 shrink-0" />
+            <PenSquare className="size-4 shrink-0 text-orange-500 dark:text-orange-600" strokeWidth={1.75} />
             {!isCollapsed && <span>Compose email</span>}
           </button>
         </div>

@@ -262,8 +262,8 @@ export function ConfirmDialog({
             onClick={onConfirm}
             disabled={loading}
             className={cn(
-              'h-8 px-3 rounded-md text-ui font-medium text-white disabled:opacity-60',
-              destructive ? 'bg-danger hover:bg-danger-hover' : 'bg-accent hover:bg-accent-hover'
+              'h-8 px-3 rounded-md text-ui font-medium disabled:opacity-60',
+              destructive ? 'bg-danger text-white hover:bg-danger-hover' : 'bg-ink text-canvas hover:bg-ink/85'
             )}
           >
             {confirmLabel}

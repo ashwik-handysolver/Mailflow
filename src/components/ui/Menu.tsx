@@ -174,7 +174,7 @@ export function Menu({ trigger, items, align = 'end', width = 196, header }: Men
                       aria-hidden="true"
                       className={cn(
                         'flex size-4 shrink-0 items-center justify-center rounded-[4px] border',
-                        item.checked ? 'border-accent bg-accent text-white' : 'border-line-strong'
+                        item.checked ? 'border-accent bg-accent text-on-accent' : 'border-line-strong'
                       )}
                     >
                       {item.checked && <Check className="size-3! text-white!" strokeWidth={3} />}

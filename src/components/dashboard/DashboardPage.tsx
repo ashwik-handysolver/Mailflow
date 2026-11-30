@@ -23,24 +23,22 @@ import {
   summarize,
 } from '../../utils/outreachAnalytics';
 import { PageContainer, PageHeader } from '../layout/PageHeader';
-import { CardAction } from '../ui/Card';
+import { Card, CardAction, CardHeader } from '../ui/Card';
 import { CampaignsTable } from './CampaignsTable';
 import { DateRangeControl } from './DateRangeControl';
 import { RecordRow, RecordsDrawer, RecordsView } from './RecordsDrawer';
-import { FunnelHero, FunnelStage, LOW_SAMPLE } from './FunnelHero';
+import { FunnelHero, FunnelStage } from './FunnelHero';
 import { BOUNCE_LIMIT } from './OutreachChart';
-import { EngagedLeads } from './EngagedLeads';
+import { EngagementStream } from './EngagementStream';
 import {
   ActItem,
-  ActNowList,
-  HealthBadge,
+  DeliverabilityPanel,
   HealthRow,
-  HealthState,
   InlineError,
+  LiveBadge,
+  LiveState,
+  NextSteps,
   PipelineSnapshot,
-  RailSection,
-  RecentActivity,
-  SendingHealth,
   Severity,
   SkeletonRows,
 } from './DashboardModules';
@@ -65,6 +63,13 @@ const shortRange = (r: DateRange) =>
 function greeting(now = new Date()) {
   const h = now.getHours();
   return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+/** First name for the greeting. A raw username ("ashwik54") is tidied for display; the saved name is untouched. */
+function greetingName(name: string) {
+  const first = name.trim().split(/\s+/)[0] ?? '';
+  const clean = first.replace(/[\d._-]+$/, '') || first;
+  return clean ? clean[0].toUpperCase() + clean.slice(1) : 'there';
 }
 
 /* ---------- Range in the URL (#/dashboard?range=30), so a view can be shared or bookmarked ---------- */
@@ -221,7 +226,7 @@ export function DashboardPage() {
       why: broken[0].last_error ?? `${broken[0].email} is paused`,
       count: broken.length,
       onOpen: () => navigate('settings'),
-      openLabel: 'Open Settings',
+      openLabel: 'Open sending settings',
     });
   const badCampaigns = rows.filter((r) => !r.simulated && r.bounceRate !== null && r.bounceRate >= 5 && r.summary.sent >= 5);
   if (badCampaigns.length > 0)
@@ -231,7 +236,7 @@ export function DashboardPage() {
       title: 'High bounce rate',
       why: 'Over 5% bounced; hurts sender reputation',
       count: badCampaigns.length,
-      openLabel: 'Review campaigns',
+      openLabel: `Review ${badCampaigns.length} ${badCampaigns.length === 1 ? 'campaign' : 'campaigns'}`,
       onOpen: () =>
         setRecords({
           title: 'Campaigns over 5% bounce rate',
@@ -255,7 +260,7 @@ export function DashboardPage() {
       title: 'Invalid email addresses',
       why: 'Blocked from future sends',
       count: invalid.length,
-      openLabel: 'Review bounced list',
+      openLabel: `Review ${invalid.length} bounced ${invalid.length === 1 ? 'lead' : 'leads'}`,
       onOpen: () => showFacts('Invalid email addresses', invalid),
     });
   const failed = byOutcome('failed');
@@ -266,7 +271,7 @@ export function DashboardPage() {
       title: 'Failed sends',
       why: 'Rejected by the mail server',
       count: failed.length,
-      openLabel: 'Review failed sends',
+      openLabel: `Review ${failed.length} failed ${failed.length === 1 ? 'send' : 'sends'}`,
       onOpen: () => showFacts('Failed to send', failed),
     });
   if (followUps.length > 0)
@@ -302,7 +307,8 @@ export function DashboardPage() {
       action: { label: 'Start a campaign', onClick: () => emailLeads(neverContacted.map((l) => l.id)) },
     });
   act.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
-  const urgent = act.filter((a) => a.severity !== 'task').length;
+  const issues = act.filter((a) => a.severity !== 'task');
+  const tasks = act.filter((a) => a.severity === 'task');
 
   // ----- Sending health -----
   const active = (mailboxes ?? []).filter((m) => m.status === 'active');
@@ -315,35 +321,14 @@ export function DashboardPage() {
     .sort()
     .pop();
   const checkError = active.find((m) => m.last_bounce_check_error)?.last_bounce_check_error;
-  // Hard bounces drive sender reputation, so the row carries a meter against the limit.
-  const hardRow: HealthRow = {
-    label: 'Hard bounces',
-    value:
-      hardRate === null
-        ? 'Nothing sent'
-        : cur.sent < LOW_SAMPLE
-        ? `${cur.hardBounces} of ${cur.sent} (${hardRate.toFixed(0)}%)`
-        : `${hardRate.toFixed(1)}%`,
-    tone: hardRate === null ? 'muted' : hardRate > BOUNCE_LIMIT ? 'bad' : cur.hardBounces > 0 ? 'warn' : 'ok',
-    gauge: hardRate === null ? undefined : { value: hardRate, limit: BOUNCE_LIMIT },
-  };
   const healthRows: HealthRow[] = !supabase
     ? [
-        { label: 'Mode', value: 'Simulation: no real email is sent', tone: 'muted' },
-        ...(hardRate === null ? [] : [hardRow]),
         { label: 'Open tracking', value: settings.openTrackingEnabled ? 'On' : 'Off', tone: 'muted' },
       ]
     : [
-        {
-          label: 'Mailbox',
-          value: active.length === 0 ? 'Not connected' : active.length === 1 ? active[0].email : `${active.length} active`,
-          tone: active.length === 0 ? 'bad' : 'ok',
-          action: active.length === 0 ? { label: 'Connect', onClick: () => navigate('settings') } : undefined,
-        },
         ...(active.length > 0
           ? [{ label: 'Today', value: `${sentToday} of ${limit} sent`, meter: limit > 0 ? sentToday / limit : 0, tone: (sentToday >= limit ? 'warn' : 'ok') as HealthRow['tone'] }]
           : []),
-        hardRow,
         {
           label: 'Unsubscribes',
           value: unsubError ? 'Couldn\'t load' : unsubscribes === null ? '…' : String(unsubsInRange.length),
@@ -362,47 +347,35 @@ export function DashboardPage() {
           action: settings.openTrackingEnabled ? undefined : { label: 'Turn on', onClick: () => navigate('settings') },
         },
       ];
-  const healthIssue = healthRows.some((r) => r.tone === 'bad');
-  const healthState: HealthState = healthIssue
-    ? 'risk'
-    : healthRows.some((r) => r.tone === 'warn')
+  const noMailbox = supabase !== null && mailboxes !== null && active.length === 0;
+  const atRisk = (hardRate !== null && hardRate > BOUNCE_LIMIT) || broken.length > 0 || noMailbox || healthRows.some((r) => r.tone === 'bad');
+  const mailbox = !supabase
+    ? { label: 'No real email is sent', note: 'Simulation', ok: false }
+    : active.length === 0
+    ? { label: 'No mailbox connected', note: 'Not sending', ok: false }
+    : active.length === 1
+    ? { label: active[0].email, note: 'Connected', ok: true }
+    : { label: `${active.length} mailboxes`, note: 'Connected', ok: true };
+  const live: LiveState = !supabase
+    ? 'simulation'
+    : mailboxError
+    ? 'unknown'
+    : mailboxes === null
+    ? 'loading'
+    : atRisk
     ? 'attention'
-    : supabase
-    ? 'healthy'
-    : 'simulation';
+    : 'active';
 
   // ----- Header -----
-  const firstName = settings.userName.split(' ')[0] || 'there';
-  const status = [
-    cur.attempted === 0 ? 'Nothing sent in this period' : `${cur.sent} sent`,
-    cur.sent > 0 ? `${pct(cur.delivered, cur.sent)!.toFixed(0)}% delivered` : null,
-    urgent > 0 ? `${urgent} ${urgent === 1 ? 'issue' : 'issues'}` : null,
-    mailboxes === null
-      ? null
-      : healthIssue
-      ? `sending needs attention${hardRate !== null && hardRate > BOUNCE_LIMIT && cur.sent < LOW_SAMPLE ? ' (low sample)' : ''}`
-      : supabase
-      ? 'sending healthy'
-      : 'simulation mode',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-  const actNow = (
-    <ActNowList items={act} />
-  );
+  const firstName = greetingName(settings.userName);
 
   return (
     <div className="min-h-full bg-canvas">
       <PageHeader
         wide
         title={`${greeting()}, ${firstName}`}
-        description={
-          <span className="inline-flex items-center gap-2">
-            {status}
-            {eventsStatus === 'loading' && <span className="text-ink-4">· syncing delivery data…</span>}
-          </span>
-        }
+        meta={<LiveBadge state={live} />}
+        description={eventsStatus === 'loading' ? 'Syncing delivery data…' : undefined}
         actions={
           <div className="flex items-center">
             <DateRangeControl preset={preset} range={range} onChange={(p, r) => setView({ preset: p, range: r })} />
@@ -411,16 +384,9 @@ export function DashboardPage() {
       />
 
       <PageContainer wide className="pt-5 lg:pt-6">
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-12">
-          {/* Briefing column */}
-          <div className="min-w-0 space-y-4 sm:space-y-6 xl:col-span-8">
-            {/* Below xl, Act now leads the page. */}
-            <div className="xl:hidden">
-              <RailSection title="Act now" meta={act.length || undefined} first>
-                {actNow}
-              </RailSection>
-            </div>
-
+        {/* Reading order on every screen: volume, health, campaigns. On xl the rail sits beside both. */}
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12 xl:grid-rows-[auto_1fr] xl:gap-x-6">
+          <div className="min-w-0 space-y-4 xl:col-span-8">
             <FunnelHero
               cur={cur}
               series={series}
@@ -431,63 +397,55 @@ export function DashboardPage() {
               onWiderRange={preset === 90 ? undefined : () => setView({ preset: 90, range: presetRange(90) })}
               onNarrowRange={allInLastWeek ? () => setView({ preset: 7, range: presetRange(7) }) : undefined}
             />
-
             {eventsStatus === 'error' && (
               <InlineError message="Couldn't load bounces and opens from the server. Numbers may be out of date." onRetry={() => void refreshDeliveryEvents()} />
             )}
-
-            <EngagedLeads items={engaged} onOpenLead={(id) => openLead(id)} onFollowUp={emailLeads} />
-
-            <CampaignsTable card rows={rows} onOpen={(c) => navigate('campaigns', { openCampaignId: c.id })} limit={5} onViewAll={() => navigate('campaigns')} />
           </div>
 
-          {/* Action rail: on the canvas, divided by hairlines; scrolls with the page. */}
-          <aside aria-label="Action rail" className="grid min-w-0 content-start gap-4 sm:gap-6 md:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
-            <div className="hidden xl:block">
-              <RailSection title="Act now" meta={act.length || undefined} first>
-                {actNow}
-              </RailSection>
-            </div>
+          <aside aria-label="Health and engagement" className="min-w-0 space-y-4 xl:col-span-4 xl:row-span-2">
+            <DeliverabilityPanel
+              atRisk={atRisk}
+              mailbox={mailbox}
+              gauge={hardRate === null ? null : { value: hardRate, hard: cur.hardBounces, sent: cur.sent, limit: BOUNCE_LIMIT }}
+              issues={issues}
+              rows={healthRows}
+              headerAction={supabase ? <CardAction onClick={() => navigate('settings')}>Settings</CardAction> : undefined}
+              fallback={
+                mailboxError ? (
+                  <InlineError message="Couldn't load your sending mailboxes." onRetry={loadMailboxes} />
+                ) : mailboxes === null ? (
+                  <SkeletonRows rows={4} />
+                ) : undefined
+              }
+            />
 
-            <RailSection title="Pipeline" meta={leads.length} first>
-              <PipelineSnapshot counts={counts} onSelect={(s) => navigate('leads', { leadStatus: s })} />
-            </RailSection>
-
-            <RailSection
-              title="Sending health"
-              tip={`Keep hard bounces under ${BOUNCE_LIMIT}%`}
-              action={
-                <div className="flex items-center gap-1">
-                  {mailboxes !== null && !mailboxError && <HealthBadge state={healthState} />}
-                  {supabase && <CardAction onClick={() => navigate('settings')}>Settings</CardAction>}
+            <Card aria-label="Pipeline" className="overflow-hidden">
+              <CardHeader title="Pipeline" className="px-5 pt-4" meta={null} />
+              <div className="pt-1.5">
+                <PipelineSnapshot counts={counts} onSelect={(s) => navigate('leads', { leadStatus: s })} />
+              </div>
+              {tasks.length > 0 && (
+                <div className="border-t border-line">
+                  <NextSteps items={tasks} />
                 </div>
-              }
-            >
-              {mailboxError ? (
-                <InlineError message="Couldn't load your sending mailboxes." onRetry={loadMailboxes} />
-              ) : mailboxes === null ? (
-                <SkeletonRows rows={4} />
-              ) : (
-                <SendingHealth rows={healthRows} />
               )}
-            </RailSection>
+            </Card>
 
-            <RailSection
-              title="Recent activity"
-              action={
-                <CardAction onClick={() => navigate('audit')}>Full log</CardAction>
-              }
-            >
-              {eventsStatus === 'loading' && events.length === 0 && supabase ? (
-                <SkeletonRows rows={4} height="h-9" />
-              ) : (
-                <RecentActivity
-                  entries={activity}
-                  onOpen={(e) => (e.campaignId && !e.leadId ? openCampaignById(e.campaignId) : e.leadId ? openLead(e.leadId) : undefined)}
-                />
-              )}
-            </RailSection>
+            <EngagementStream
+              leads={engaged}
+              events={activity}
+              loading={eventsStatus === 'loading' && events.length === 0 && supabase ? <SkeletonRows rows={4} height="h-9" /> : undefined}
+              onOpenLead={openLead}
+              onOpenEvent={(e) => (e.campaignId && !e.leadId ? openCampaignById(e.campaignId) : e.leadId ? openLead(e.leadId) : undefined)}
+              onFollowUp={emailLeads}
+              onFullLog={() => navigate('audit')}
+              periodLabel={preset === 'custom' ? 'in this period' : `in last ${preset} days`}
+            />
           </aside>
+
+          <div className="min-w-0 space-y-4 xl:col-span-8">
+            <CampaignsTable card rows={rows} onOpen={(c) => navigate('campaigns', { openCampaignId: c.id })} limit={5} onViewAll={() => navigate('campaigns')} />
+          </div>
         </div>
       </PageContainer>
 

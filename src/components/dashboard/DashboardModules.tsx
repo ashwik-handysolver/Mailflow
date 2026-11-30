@@ -1,43 +1,12 @@
 import { ReactNode } from 'react';
-import { AlertOctagon, AlertTriangle, CircleCheck, Clock, Eye, MailX, Send, UserMinus } from 'lucide-react';
+import { ChevronRight, Mail } from 'lucide-react';
 import { LeadStatus } from '../../types/outreach';
 import { LEAD_STATUS_COLOR } from '../common/StatusBadge';
-import { formatRelativeTime } from '../../utils/analytics';
-import { ActivityEntry } from '../../utils/dashboardData';
 import { cn } from '../../lib/cn';
-import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
 
-/* ------------------------------------------------------------------ */
-/* Rail section: one titled card. */
-
-export function RailSection({
-  title,
-  tip,
-  meta,
-  action,
-  children,
-}: {
-  title: string;
-  tip?: ReactNode;
-  meta?: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
-  /** Kept for callers; every section is now its own card. */
-  first?: boolean;
-}) {
-  return (
-    <Card aria-label={title} className="p-5">
-      <CardHeader title={title} meta={meta} tip={tip} action={action} className="mb-4" />
-      {children}
-    </Card>
-  );
-}
-
 export { SkeletonRows, InlineError } from '../ui/Feedback';
-
-/* ------------------------------------------------------------------ */
-/* Act now: one alert card per issue, each with its reason and a direct action. */
 
 export type Severity = 'critical' | 'warning' | 'task';
 
@@ -48,127 +17,13 @@ export interface ActItem {
   /** Short reason, only when it adds information beyond the title. */
   why?: string;
   count: number;
-  /** Opens the affected records (drawer). */
+  /** Opens the affected records. */
   onOpen: () => void;
-  /** Label for the button that opens the records, e.g. "Review bounced list". */
+  /** Names what opening shows, e.g. "Review 1 bounced lead". */
   openLabel?: string;
   /** The one direct action, e.g. "Email them". */
   action?: { label: string; onClick: () => void };
 }
-
-const SEVERITY: Record<Severity, { icon: ReactNode; label: string; tile: string }> = {
-  critical: {
-    icon: <AlertOctagon className="size-4 text-danger" aria-hidden="true" />,
-    label: 'Critical',
-    tile: 'border-danger bg-danger-soft/70',
-  },
-  warning: {
-    icon: <AlertTriangle className="size-4 text-warning" aria-hidden="true" />,
-    label: 'Warning',
-    tile: 'border-warning bg-warning-soft/70',
-  },
-  task: {
-    icon: <Clock className="size-4 text-ink-3" aria-hidden="true" />,
-    label: 'To do',
-    tile: 'border-line-strong bg-subtle/60',
-  },
-};
-
-const linkAction =
-  'inline-flex h-6 items-center rounded text-xs font-medium underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
-
-export function ActNowList({ items }: { items: ActItem[] }) {
-  if (items.length === 0) {
-    return (
-      <div className="flex items-center gap-3 rounded-r-lg border-l-2 border-success bg-success-soft/70 px-3 py-3">
-        <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
-        <p className="text-ui text-ink-2">Nothing needs you right now</p>
-      </div>
-    );
-  }
-  return (
-    <ul className="space-y-2">
-      {items.map((a) => {
-        const s = SEVERITY[a.severity];
-        return (
-          <li key={a.id} className={cn('flex items-start gap-2.5 rounded-r-lg border-l-2 py-2.5 pl-3 pr-3', s.tile)}>
-            <span className="mt-0.5 shrink-0">
-              {s.icon}
-              <span className="sr-only">{s.label}:</span>
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-ui text-ink">
-                <span className="font-medium">{a.title}</span>
-                <span className="ml-1.5 tabular-nums text-ink-3">{a.count}</span>
-              </p>
-              {a.why && <p className="text-xs leading-relaxed text-ink-3">{a.why}</p>}
-              <div className="mt-1 flex flex-wrap items-center gap-x-3">
-                {a.action && (
-                  <button type="button" onClick={a.action.onClick} className={cn(linkAction, 'text-ink')}>
-                    {a.action.label} →
-                  </button>
-                )}
-                <button type="button" onClick={a.onOpen} className={cn(linkAction, a.action ? 'text-ink-3 hover:text-ink' : 'text-ink')}>
-                  {a.openLabel ?? 'Review'}
-                  {!a.action && ' →'}
-                </button>
-              </div>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Pipeline snapshot: one segmented bar, then a legend that filters Leads. */
-
-const STAGES: LeadStatus[] = ['New', 'Contacted', 'Interested', 'Follow-up', 'Converted', 'Not Interested'];
-
-export function PipelineSnapshot({ counts, onSelect }: { counts: Record<LeadStatus, number>; onSelect: (s: LeadStatus) => void }) {
-  const total = STAGES.reduce((n, s) => n + counts[s], 0);
-  if (total === 0) return <p className="text-ui text-ink-3">No leads yet</p>;
-  return (
-    <div>
-      <div className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full" role="img" aria-label={STAGES.map((s) => `${s}: ${counts[s]}`).join(', ')}>
-        {STAGES.filter((s) => counts[s] > 0).map((s) => (
-          <button
-            key={s}
-            type="button"
-            tabIndex={-1}
-            title={`${s}: ${counts[s]}`}
-            onClick={() => onSelect(s)}
-            className="h-full min-w-1.5 transition-opacity hover:opacity-80"
-            style={{ flexGrow: counts[s], background: LEAD_STATUS_COLOR[s] }}
-          />
-        ))}
-      </div>
-      <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-0.5">
-        {STAGES.map((s) => {
-          const n = counts[s];
-          return (
-            <li key={s}>
-              <button
-                type="button"
-                disabled={n === 0}
-                onClick={() => onSelect(s)}
-                className="-mx-1.5 flex h-8 w-[calc(100%+0.75rem)] items-center gap-2 rounded-md px-1.5 text-left transition-colors enabled:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default"
-              >
-                <span className="size-2 shrink-0 rounded-[3px]" style={{ background: LEAD_STATUS_COLOR[s] }} aria-hidden="true" />
-                <span className={cn('min-w-0 flex-1 truncate text-xs', n === 0 ? 'text-ink-4' : 'text-ink-2')}>{s}</span>
-                <span className={cn('text-xs font-medium tabular-nums', n === 0 ? 'text-ink-4' : 'text-ink')}>{n}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Sending health */
 
 export interface HealthRow {
   label: string;
@@ -176,167 +31,234 @@ export interface HealthRow {
   tone?: 'ok' | 'warn' | 'bad' | 'muted';
   /** 0–1 meter (e.g. today's capacity). */
   meter?: number;
-  /** A rate drawn against its limit (e.g. hard bounces vs 2%). The row is tinted when over it. */
-  gauge?: { value: number; limit: number };
   action?: { label: string; onClick: () => void };
 }
 
-export type HealthState = 'risk' | 'attention' | 'healthy' | 'simulation';
+export type LiveState = 'active' | 'attention' | 'simulation' | 'loading' | 'unknown';
 
-/** Overall verdict for the card header. */
-export function HealthBadge({ state }: { state: HealthState }) {
-  if (state === 'simulation') return <Badge tone="neutral">Simulation</Badge>;
-  if (state === 'healthy')
-    return (
-      <Badge tone="success" dot>
-        Healthy
-      </Badge>
-    );
-  return (
-    <Badge tone={state === 'risk' ? 'danger' : 'warning'}>
-      <AlertTriangle className="size-3" aria-hidden="true" />
-      {state === 'risk' ? 'At risk' : 'Needs attention'}
-    </Badge>
-  );
-}
+const GOOD = 'bg-emerald-50 text-emerald-700 border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40';
+const WARN = 'bg-amber-50 text-amber-800 border-amber-200/60 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800/40';
+const QUIET = 'bg-subtle text-ink-3 border-line';
 
-/** Rate vs limit: the bar fills to the rate, the tick marks the limit. */
-function Gauge({ value, limit, tone }: { value: number; limit: number; tone?: HealthRow['tone'] }) {
-  const max = Math.max(limit * 5, Math.ceil(value));
-  const fill = tone === 'bad' ? 'bg-danger' : tone === 'warn' ? 'bg-warning' : 'bg-success';
-  return (
-    <div className="mt-2 flex items-center gap-2.5">
-      <div
-        className="relative h-1.5 flex-1 rounded-full bg-muted"
-        role="meter"
-        aria-valuemin={0}
-        aria-valuemax={max}
-        aria-valuenow={Number(value.toFixed(1))}
-        aria-label={`Hard-bounce rate ${value.toFixed(1)}%, limit ${limit}%`}
-      >
-        <div className={cn('h-full rounded-full', fill)} style={{ width: `${Math.max(value > 0 ? 3 : 0, Math.min(100, (value / max) * 100))}%` }} />
-        <span className="absolute -top-1 h-3.5 w-0.5 rounded-full bg-ink-2" style={{ left: `${(limit / max) * 100}%` }} aria-hidden="true" />
-      </div>
-      <span className="shrink-0 text-2xs tabular-nums text-ink-3">limit {limit}%</span>
-    </div>
-  );
-}
+const LIVE: Record<LiveState, { label: string; pill: string; ping: boolean }> = {
+  active: { label: 'Sending active', pill: GOOD, ping: true },
+  attention: { label: 'Attention required', pill: WARN, ping: true },
+  simulation: { label: 'Simulation mode', pill: QUIET, ping: false },
+  loading: { label: 'Checking mailbox', pill: QUIET, ping: false },
+  unknown: { label: 'Mailbox status unavailable', pill: QUIET, ping: false },
+};
 
-export function SendingHealth({ rows }: { rows: HealthRow[] }) {
+/** Mailbox status beside the greeting. */
+export function LiveBadge({ state }: { state: LiveState }) {
+  const s = LIVE[state];
   return (
-    <dl className="-my-1 divide-y divide-line/80">
-      {rows.map((r) =>
-        r.gauge ? (
-          <div key={r.label} className="py-1.5">
-            <div
-              className={cn(
-                '-mx-2 rounded-lg px-2 py-2',
-                r.tone === 'bad' ? 'bg-danger-soft/70' : r.tone === 'warn' ? 'bg-warning-soft/70' : ''
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <dt className={cn('w-28 shrink-0 text-xs', r.tone === 'bad' || r.tone === 'warn' ? 'font-medium text-ink-2' : 'text-ink-3')}>{r.label}</dt>
-                <dd
-                  className={cn(
-                    'min-w-0 flex-1 text-right text-ui font-medium tabular-nums',
-                    r.tone === 'bad' ? 'text-danger' : r.tone === 'warn' ? 'text-warning' : 'text-ink'
-                  )}
-                >
-                  {r.value}
-                </dd>
-              </div>
-              <Gauge value={r.gauge.value} limit={r.gauge.limit} tone={r.tone} />
-            </div>
-          </div>
-        ) : (
-        <div key={r.label} className="flex min-h-10 items-center gap-3 py-1.5">
-          <dt className="w-28 shrink-0 text-xs text-ink-3">{r.label}</dt>
-          <dd className="flex min-w-0 flex-1 items-center justify-end gap-2.5">
-            {r.meter !== undefined && (
-              <span className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                <span
-                  className={cn('block h-full rounded-full', r.meter >= 1 ? 'bg-warning' : 'bg-success')}
-                  style={{ width: `${Math.min(100, r.meter * 100)}%` }}
-                />
-              </span>
-            )}
-            {r.tone === 'bad' || r.tone === 'warn' ? (
-              <Badge tone={r.tone === 'bad' ? 'danger' : 'warning'} className="min-w-0 max-w-full truncate">
-                {r.value}
-              </Badge>
-            ) : (
-              <span className={cn('min-w-0 text-right text-ui tabular-nums [overflow-wrap:anywhere]', r.tone === 'muted' ? 'text-ink-3' : 'text-ink')}>{r.value}</span>
-            )}
-            {r.action && (
-              <button
-                type="button"
-                onClick={r.action.onClick}
-                className="shrink-0 rounded-md border border-line-strong bg-surface px-2 py-0.5 text-xs font-medium text-ink-2 hover:bg-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                {r.action.label}
-              </button>
-            )}
-          </dd>
-        </div>
-        )
-      )}
-    </dl>
+    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium', s.pill)}>
+      <span className="relative flex size-1.5" aria-hidden="true">
+        {s.ping && <span className={'absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60'} />}
+        <span className={'relative inline-flex size-1.5 rounded-full bg-current'} />
+      </span>
+      {s.label}
+    </span>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Recent activity */
+/* Deliverability: the bounce gauge, what needs fixing, and mailbox details in one panel. */
 
-const ACTIVITY_ICON: Record<ActivityEntry['kind'], { icon: ReactNode; tone: string }> = {
-  campaign: { icon: <Send aria-hidden="true" />, tone: 'bg-subtle text-ink-3' },
-  bounce: { icon: <MailX aria-hidden="true" />, tone: 'bg-danger-soft text-danger' },
-  opens: { icon: <Eye aria-hidden="true" />, tone: 'bg-accent-soft text-accent' },
-  unsubscribe: { icon: <UserMinus aria-hidden="true" />, tone: 'bg-warning-soft text-warning' },
-  failed: { icon: <AlertTriangle aria-hidden="true" />, tone: 'bg-warning-soft text-warning' },
-};
-
-export function RecentActivity({ entries, onOpen }: { entries: ActivityEntry[]; onOpen: (e: ActivityEntry) => void }) {
-  if (entries.length === 0) return <p className="text-ui text-ink-3">No activity in this period</p>;
+/** 4px track: the fill is the rate, the tick is the limit, the tinted stretch is the danger zone. */
+function BounceGauge({ value, hard, sent, limit }: { value: number; hard: number; sent: number; limit: number }) {
+  const max = Math.max(limit * 5, Math.ceil(value));
+  const over = value > limit;
+  const at = (v: number) => Math.min(100, (v / max) * 100) + '%';
   return (
-    <ol className="-mx-2 space-y-0.5">
-      {entries.map((e) => {
-        const clickable = Boolean(e.campaignId || e.leadId);
-        const icon = ACTIVITY_ICON[e.kind];
-        const inner = (
-          <>
-            <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full [&>svg]:size-3.5', icon.tone)}>{icon.icon}</span>
-            <span className="min-w-0 flex-1">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate text-ui text-ink">{e.title}</span>
-                {e.count && e.count > 1 && (
-                  <span className="shrink-0 rounded-full bg-subtle px-1.5 text-2xs font-medium tabular-nums text-ink-2" aria-label={`${e.count} times`}>
-                    {e.count}×
+    <div>
+      <div className="flex items-baseline justify-between gap-3 text-xs">
+        <p className="text-ink-3">
+          Hard bounces: <span className={cn('font-semibold tabular-nums', over ? 'text-danger' : 'text-ink')}>{value.toFixed(1)}%</span>
+        </p>
+        <p className="font-mono tracking-tight tabular-nums text-ink-3">
+          {hard} / {sent}
+        </p>
+      </div>
+      <div
+        className="relative mt-2 h-1 rounded-full bg-muted"
+        role="meter"
+        aria-label="Hard-bounce rate"
+        aria-valuemin={0}
+        aria-valuemax={max}
+        aria-valuenow={Number(value.toFixed(1))}
+        aria-valuetext={value.toFixed(1) + '%, limit ' + limit + '%'}
+      >
+        <span className="absolute inset-y-0 right-0 rounded-r-full bg-danger/15" style={{ left: at(limit) }} />
+        <span className={cn('absolute inset-y-0 left-0 rounded-full', over ? 'bg-danger' : 'bg-success')} style={{ width: at(value) }} />
+        <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-ink ring-2 ring-surface" style={{ left: at(limit) }} />
+      </div>
+      <div className="relative mt-2 h-4 text-2xs tabular-nums text-ink-3" aria-hidden="true">
+        <span className="absolute left-0">0%</span>
+        <span className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: at(limit) }}>
+          {limit}% limit
+        </span>
+        <span className="absolute right-0">{max}%</span>
+      </div>
+    </div>
+  );
+}
+
+export function DeliverabilityPanel({
+  atRisk,
+  mailbox,
+  gauge,
+  issues,
+  rows,
+  headerAction,
+  fallback,
+}: {
+  atRisk: boolean;
+  /** Connected sending identity, shown as a chip. */
+  mailbox?: { label: string; note: string; ok: boolean };
+  /** Null when nothing was sent in the period. */
+  gauge: { value: number; hard: number; sent: number; limit: number } | null;
+  issues: ActItem[];
+  rows: HealthRow[];
+  headerAction?: ReactNode;
+  /** Loading or error state for the mailbox details. */
+  fallback?: ReactNode;
+}) {
+  const critical = issues.some((i) => i.severity === 'critical');
+  return (
+    <Card aria-label="Deliverability">
+      <CardHeader
+        title="Deliverability"
+        className="px-5 pt-4"
+        meta={null}
+        action={
+          <span className="flex items-center gap-2">
+            <span className={cn('text-xs', atRisk ? 'font-medium text-danger' : 'text-ink-3')}>{atRisk ? 'At risk' : issues.length > 0 ? 'Needs review' : gauge ? 'Healthy' : 'No sends yet'}</span>
+            {headerAction}
+          </span>
+        }
+      />
+      <div className="px-5 pb-4 pt-2">
+        {gauge ? <BounceGauge {...gauge} /> : <p className="text-xs text-ink-3">Nothing sent in this period, so there is no bounce rate yet.</p>}
+
+        {issues.length > 0 && (
+          <div className={cn('mt-4 rounded-lg px-3.5', critical ? 'bg-danger-soft/70' : 'bg-warning-soft/70')}>
+            <ul className="divide-y divide-ink/5">
+              {issues.map((i) => (
+                <li key={i.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-ui font-medium text-ink">{i.title}</p>
+                    {i.why && <p className="text-xs text-ink-2 [overflow-wrap:anywhere]">{i.why}</p>}
+                  </div>
+                  <Button variant="secondary" size="sm" className="shrink-0" onClick={i.onOpen}>
+                    {i.openLabel ?? 'Review'}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="mt-4">
+          {fallback ?? (
+            <>
+              {mailbox && (
+                <div className="flex items-center gap-2.5 rounded-lg bg-subtle/70 px-3 py-2">
+                  <Mail className="size-4 shrink-0 text-ink-3" strokeWidth={1.5} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink" title={mailbox.label}>
+                    {mailbox.label}
                   </span>
-                )}
-              </span>
-              {e.detail && <span className="block truncate text-xs text-ink-3">{e.detail}</span>}
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-2xs text-ink-3">
+                    <span className={cn('size-1.5 rounded-full', mailbox.ok ? 'bg-emerald-500' : 'bg-ink-4')} aria-hidden="true" />
+                    {mailbox.note}
+                  </span>
+                </div>
+              )}
+              {/* Label over value in a tight grid, so the eye never crosses a gap. */}
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+                {rows.map((r) => (
+                  <div key={r.label} className="min-w-0">
+                    <dt className="text-xs text-ink-3">{r.label}</dt>
+                    <dd className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs font-medium tabular-nums">
+                      <span className={cn('[overflow-wrap:anywhere]', r.tone === 'bad' ? 'text-danger' : r.tone === 'warn' ? 'text-warning' : 'text-ink-2')}>{r.value}</span>
+                      {r.action && (
+                        <button type="button" onClick={r.action.onClick} className="text-ink underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                          {r.action.label}
+                        </button>
+                      )}
+                    </dd>
+                    {r.meter !== undefined && (
+                      <dd className="mt-1 h-1 max-w-24 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                        <span className={cn('block h-full', r.meter >= 1 ? 'bg-warning' : 'bg-ink-3')} style={{ width: Math.min(1, r.meter) * 100 + '%' }} />
+                      </dd>
+                    )}
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Next steps: lead tasks, one quiet row each. */
+
+export function NextSteps({ items }: { items: ActItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <ul className="divide-y divide-line">
+      {items.map((t) => (
+        <li key={t.id} className="flex items-center gap-3 px-5 py-2.5 transition-all duration-150 ease-out hover:bg-subtle/60">
+          <button type="button" onClick={t.onOpen} className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <span className="block truncate text-ui text-ink">
+              {t.title} <span className="tabular-nums text-ink-3">{t.count}</span>
             </span>
-            <time className="shrink-0 pt-0.5 text-2xs tabular-nums text-ink-4" dateTime={new Date(e.at).toISOString()}>
-              {formatRelativeTime(new Date(e.at).toISOString())}
-            </time>
-          </>
-        );
-        return (
-          <li key={e.id}>
-            {clickable ? (
-              <button
-                type="button"
-                onClick={() => onOpen(e)}
-                className="flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                {inner}
-              </button>
-            ) : (
-              <div className="flex items-start gap-3 px-2 py-2">{inner}</div>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+            {t.why && <span className="block truncate text-xs text-ink-3">{t.why}</span>}
+          </button>
+          {t.action && (
+            <button
+              type="button"
+              onClick={t.action.onClick}
+              className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-md text-xs font-medium text-ink-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {t.action.label}
+              <ChevronRight className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Pipeline: one segmented bar and a legend that filters Leads. */
+
+const STAGES: LeadStatus[] = ['New', 'Contacted', 'Interested', 'Follow-up', 'Converted', 'Not Interested'];
+
+export function PipelineSnapshot({ counts, onSelect }: { counts: Record<LeadStatus, number>; onSelect: (s: LeadStatus) => void }) {
+  const max = Math.max(...STAGES.map((s) => counts[s]));
+  if (max === 0) return <p className="px-5 pb-4 text-xs text-ink-3">No leads yet</p>;
+  return (
+    <ul className="px-3 pb-3">
+      {STAGES.filter((s) => counts[s] > 0).map((s) => (
+        <li key={s}>
+          <button
+            type="button"
+            onClick={() => onSelect(s)}
+            className="flex h-7 w-full items-center gap-3 rounded-md px-2 text-xs transition-all duration-150 ease-out hover:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <span className="w-24 shrink-0 text-left text-ink-3">{s}</span>
+            <span className="h-1 flex-1" aria-hidden="true">
+              <span className="block h-full min-w-1 rounded-full" style={{ width: (counts[s] / max) * 100 + '%', background: LEAD_STATUS_COLOR[s] }} />
+            </span>
+            <span className="w-5 shrink-0 text-right font-medium tabular-nums text-ink">{counts[s]}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
