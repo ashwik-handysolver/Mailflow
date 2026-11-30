@@ -4,6 +4,7 @@ import { useNavigation, useWorkspace } from '../../app/WorkspaceContext';
 import { PageContainer, PageHeader } from '../layout/PageHeader';
 import { ActivityFeed } from '../dashboard/ActivityFeed';
 import { FilterChips } from '../ui/Feedback';
+import { PANEL } from '../ui/Card';
 
 type Filter = 'all' | 'campaigns' | 'emails' | 'leads' | 'templates';
 
@@ -30,7 +31,7 @@ export function AuditLogsPage() {
   return (
     <PageContainer>
       <PageHeader title="Audit logs" count={activities.length} />
-      <div className="max-w-3xl">
+      <div className="max-w-4xl">
         <FilterChips
           className="mb-4"
           label="Filter events"
@@ -38,12 +39,14 @@ export function AuditLogsPage() {
           onChange={setFilter}
           options={FILTERS.map((f) => ({ value: f.value, label: f.label, count: countFor(f) }))}
         />
+        <div className={PANEL}>
         <ActivityFeed
           full
           activities={filtered}
           onOpenCampaign={(id) => campaigns.some((c) => c.id === id) && navigate('campaigns', { openCampaignId: id })}
           onOpenLead={(id) => leads.some((l) => l.id === id) && navigate('leads', { openLeadId: id })}
         />
+        </div>
       </div>
     </PageContainer>
   );

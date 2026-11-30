@@ -41,7 +41,7 @@ export const EMPTY_MAPPING: ColumnMapping = {
   roleTitle: -1,
 };
 
-const LEAD_STATUSES: LeadStatus[] = ['New', 'Contacted', 'Interested', 'Follow-up', 'Converted', 'Not Interested'];
+const LEAD_STATUSES: LeadStatus[] = ['New', 'Contacted', 'Replied', 'Interested', 'Follow-up', 'Converted', 'Not Interested'];
 
 /** Splits one CSV line, honouring quoted values and escaped quotes. */
 export function splitCsvLine(line: string, delimiter = ','): string[] {

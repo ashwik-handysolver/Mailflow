@@ -69,6 +69,10 @@ interface Navigation {
   clearIntent: () => void;
   composeRequest: ComposeRequest;
   openComposer: (opts?: { leadIds?: string[]; templateId?: string | null }) => void;
+  /** Quick Outreach modal; null when closed. */
+  quickRequest: ComposeRequest | null;
+  openQuick: (opts?: { leadIds?: string[]; templateId?: string | null }) => void;
+  closeQuick: () => void;
   /** Where to return after leaving the composer. */
   returnPage: NavPage;
   selectedLeadIds: string[];
@@ -94,6 +98,14 @@ export function AppProvider({ children, db = null }: { children: ReactNode; db?:
     templateId: null,
     key: 0,
   });
+
+  const [quickRequest, setQuickRequest] = useState<ComposeRequest | null>(null);
+  const openQuick = useCallback(
+    (opts?: { leadIds?: string[]; templateId?: string | null }) =>
+      setQuickRequest({ leadIds: opts?.leadIds ?? [], templateId: opts?.templateId ?? null, key: Date.now() }),
+    []
+  );
+  const closeQuick = useCallback(() => setQuickRequest(null), []);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -143,11 +155,14 @@ export function AppProvider({ children, db = null }: { children: ReactNode; db?:
       clearIntent: () => setIntent({}),
       composeRequest,
       openComposer,
+      quickRequest,
+      openQuick,
+      closeQuick,
       returnPage,
       selectedLeadIds,
       setSelectedLeadIds,
     }),
-    [page, navigate, intent, composeRequest, openComposer, returnPage, selectedLeadIds]
+    [page, navigate, intent, composeRequest, openComposer, quickRequest, openQuick, closeQuick, returnPage, selectedLeadIds]
   );
 
   return (

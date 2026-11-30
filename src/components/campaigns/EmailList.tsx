@@ -54,7 +54,7 @@ export function EmailList({ rows, showCampaign = false, ...actions }: { rows: Em
   return (
     <div>
       <div
-        className="hidden border-b border-line py-2 text-xs text-ink-3 md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_120px_130px_16px] md:gap-4"
+        className="hidden border-b border-line px-5 py-2.5 text-xs text-ink-3 md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_120px_130px_16px] md:gap-4"
         aria-hidden="true"
       >
         <span>Recipient</span>
@@ -97,7 +97,7 @@ function EmailItem({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 py-3.5 text-left transition-colors hover:bg-subtle/50 focus-visible:bg-subtle focus-visible:outline-none md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_120px_130px_16px] md:items-center"
+        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-5 py-3 text-left transition-colors hover:bg-subtle/50 focus-visible:bg-subtle focus-visible:outline-none md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_120px_130px_16px] md:items-center"
       >
         <span className="min-w-0">
           <span className="block truncate text-ui font-medium text-ink">{row.leadName || row.leadEmail}</span>

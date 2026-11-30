@@ -24,6 +24,34 @@ const ICON: Record<ActivityEntry['kind'], ReactNode> = {
 };
 
 const PAGE = 8;
+
+type Tone = 'good' | 'bad' | 'warn' | 'quiet';
+const TONE: Record<Tone, string> = {
+  good: 'bg-success-soft text-success',
+  bad: 'bg-danger-soft text-danger',
+  warn: 'bg-warning-soft text-warning',
+  quiet: 'bg-subtle text-ink-2',
+};
+function EventBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <span className={cn('inline-flex h-[18px] shrink-0 items-center rounded-full px-1.5 text-[11px] font-medium tabular-nums', TONE[tone])}>{children}</span>;
+}
+const EVENT_BADGE: Record<ActivityEntry['kind'], [Tone, string]> = {
+  campaign: ['quiet', 'Sent'],
+  bounce: ['bad', 'Bounced'],
+  opens: ['good', 'Opened'],
+  unsubscribe: ['warn', 'Unsubscribed'],
+  failed: ['bad', 'Failed'],
+};
+/** A lead's latest real outcome. Opens win over delivery; there is no reply data to show. */
+function leadBadges(e: LeadEngagement): [Tone, string][] {
+  const out: [Tone, string][] = [];
+  if (e.opens > 0) out.push(['good', e.opens > 1 ? 'Opened ' + e.opens + '×' : 'Opened']);
+  else if (e.bounced) out.push(['bad', 'Bounced']);
+  else if (e.delivered > 0) out.push(['quiet', 'Delivered']);
+  if (e.followUpDue) out.push(['warn', 'Follow-up due']);
+  return out;
+}
+
 const ago = (t: number) => formatRelativeTime(new Date(t).toISOString());
 
 /** Leads and events in one feed, newest first. A filter narrows it to leads, ranked by who to contact next. */
@@ -55,9 +83,9 @@ export function EngagementStream({
   const emailable = filter === 'all' || filter === 'bounced' ? [] : leads.filter((l) => l.filters.has(filter) && !l.bounced);
 
   return (
-    <Card aria-label="Leads and activity" className="overflow-hidden">
+    <Card aria-label="Live feed" className="overflow-hidden">
       <header className="flex items-center justify-between gap-2 px-5 pb-2 pt-4">
-        <h2 className="truncate text-sm font-medium text-ink">Leads and activity</h2>
+        <h2 className="truncate text-sm font-medium text-ink">Live feed</h2>
         <div className="-mr-2 flex shrink-0 items-center whitespace-nowrap">
           <Menu
             width={200}
@@ -134,15 +162,18 @@ function LeadRow({ e, onOpen, onFollowUp }: { e: LeadEngagement; onOpen: (id: st
   return (
     <li className={rowClass}>
       <button type="button" onClick={() => onOpen(e.lead.id)} title={[e.lead.email, e.reason].join(' · ')} className={mainClass}>
-        <Avatar name={e.lead.fullName} className="size-7! text-[10px]!" />
+        <Avatar name={e.lead.fullName} status={e.lead.status} className="size-7! text-[10px]!" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-ui text-ink">
             <span className="font-medium">{e.lead.fullName}</span>
             {e.lead.company && <span className="text-ink-3"> {e.lead.company}</span>}
           </span>
-          <span className={cn('block truncate text-xs tabular-nums', e.bounced && e.tier === 5 ? 'text-danger' : 'text-ink-3')}>
-            {/* The feed drops this lead's open events, so the row must always mention the open. */}
-            {e.opens > 0 && e.tier === 2 ? 'Opened, ' + e.signal.toLowerCase() : e.signal} · {e.lead.status}
+          <span className="mt-0.5 flex min-w-0 items-center gap-1">
+            {leadBadges(e).map(([tone, label]) => (
+              <EventBadge key={label} tone={tone}>
+                {label}
+              </EventBadge>
+            ))}
           </span>
         </span>
         {at && (
@@ -183,11 +214,14 @@ function EventRow({ e, onOpen }: { e: ActivityEntry; onOpen: (e: ActivityEntry) 
           {e.title}
           {e.count && e.count > 1 ? <span className="tabular-nums text-ink-3"> ({e.count}×)</span> : null}
         </span>
+        <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
+          <EventBadge tone={EVENT_BADGE[e.kind][0]}>{EVENT_BADGE[e.kind][1]}</EventBadge>
         {e.detail && (
           <span className="block truncate text-xs tabular-nums text-ink-3" title={e.detail}>
             {e.detail}
           </span>
         )}
+        </span>
       </span>
       <time className="shrink-0 text-2xs tabular-nums text-ink-3" dateTime={new Date(e.at).toISOString()}>
         {ago(e.at)}

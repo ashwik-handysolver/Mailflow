@@ -23,15 +23,15 @@
   /* Text: deep charcoal, hierarchy through weight and tone */
   --color-ink: #18181b;
   --color-ink-2: #3f3f46;
-  --color-ink-3: #71717a;
-  --color-ink-4: #a1a1aa;
+  --color-ink-3: #5f5f68;
+  --color-ink-4: #6b6b74;
 
   /* Navigation: a slightly deeper tone of the page, no slab, no border */
   --color-nav: #f5f5f6;
   --color-nav-raised: #e9e9eb;
   --color-nav-ink: #18181b;
   --color-nav-ink-2: #52525b;
-  --color-nav-ink-3: #a1a1aa;
+  --color-nav-ink-3: #63636b;
 
   /* Accent: ember, drawn from the logo; one brand colour across sign-in and app */
   --color-accent: #ea580c;
@@ -68,6 +68,7 @@
   --color-status-contacted: #8c8677;
   --color-status-interested: #e07b3c;
   --color-status-followup: #c2410c;
+  --color-status-replied: #4f46e5;
   --color-status-converted: #0e7c6b;
   --color-status-lost: #d4d1c8;
 
@@ -156,13 +157,13 @@
   --color-ink: #f4f4f5;
   --color-ink-2: #d4d4d8;
   --color-ink-3: #a1a1aa;
-  --color-ink-4: #71717a;
+  --color-ink-4: #8e8e98;
 
   --color-nav: #0e0f11;
   --color-nav-raised: #1b1c20;
   --color-nav-ink: #f4f4f5;
   --color-nav-ink-2: #a1a1aa;
-  --color-nav-ink-3: #71717a;
+  --color-nav-ink-3: #8e8e98;
 
   --color-accent: #f97316;
   --color-accent-hover: #fb923c;
@@ -191,11 +192,12 @@
   --color-status-contacted: #948e80;
   --color-status-interested: #e8894e;
   --color-status-followup: #dd5b21;
+  --color-status-replied: #818cf8;
   --color-status-converted: #3bb8a1;
   --color-status-lost: #45433e;
 
   --color-series-sent: #7a766c;
-  --color-series-delivered: #fafafa;
+  --color-series-delivered: #e4e4e7;
   --color-series-opened: #ea580c;
   --color-series-clicked: #d9a640;
 
@@ -308,24 +310,41 @@
   text-underline-offset: 2px;
 }
 
-/* Filled-in variable values; highlighted only when the preview asks for it. */
-.mf-highlight .mf-var-filled {
-  background-color: var(--color-accent-soft);
-  color: var(--color-accent-ink);
-  border-radius: 3px;
-  padding: 0 2px;
-}
-
+/* Variable chips in previews; filled ones only when the preview asks for it. */
+.mf-highlight .mf-var-filled,
 .missing-var-highlight {
-  display: inline-block;
-  background-color: var(--color-warning-soft);
-  color: #92400e;
-  box-shadow: inset 0 -1.5px 0 #e3a008;
-  border-radius: 3px;
-  padding: 0 4px;
+  border: 1px solid color-mix(in oklab, currentColor 22%, transparent);
+  border-radius: 4px;
+  padding: 1px 6px;
   font-family: var(--font-mono);
-  font-size: 0.82em;
+  font-size: 0.75rem;
   font-weight: 500;
+}
+.mf-highlight .mf-var-filled {
+  background-color: color-mix(in oklab, var(--color-accent) 10%, transparent);
+  color: var(--color-accent-ink);
+}
+.missing-var-highlight {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: rgb(245 158 11 / 0.12);
+  color: #92400e;
+}
+.missing-var-highlight::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f59e0b;
+}
+[data-theme="dark"] .missing-var-highlight {
+  color: #fbbf24;
+}
+/* {{variables}} in the editor, coloured without touching the text being edited. */
+::highlight(mf-token) {
+  background-color: color-mix(in oklab, var(--color-accent) 14%, transparent);
+  color: var(--color-accent-ink);
 }
 
 /* Page change: a short fade and lift so switching pages doesn't feel like a jump cut. */

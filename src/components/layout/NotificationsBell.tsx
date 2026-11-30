@@ -94,7 +94,7 @@ export function NotificationsBell() {
         >
           <Bell className="size-[18px]" />
           {due.length > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white">
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white dark:text-zinc-950">
               {due.length > 9 ? '9+' : due.length}
             </span>
           )}

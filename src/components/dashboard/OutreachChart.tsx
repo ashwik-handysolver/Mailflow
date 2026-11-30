@@ -1,5 +1,5 @@
 import { useId, useMemo } from 'react';
-import { Bar, BarChart, CartesianGrid, Rectangle, ResponsiveContainer, Tooltip, TooltipContentProps, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Rectangle, ResponsiveContainer, Tooltip, TooltipContentProps, XAxis, YAxis } from 'recharts';
 import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent';
 import { DayPoint } from '../../utils/outreachAnalytics';
 
@@ -57,15 +57,20 @@ interface SegmentProps {
   payload?: Point;
 }
 
-/** Top segment has rounded corners; the ones below leave a 2px gap so segments separate without relying on hue. */
-function Segment({ seriesKey, payload, x = 0, y = 0, width, height, fill }: SegmentProps & { seriesKey: SeriesKey }) {
+/** The stack reads as one slender capsule: round ends, 2px gaps between segments. */
+function Segment({ seriesKey, payload, x = 0, y = 0, width = 0, height, fill }: SegmentProps & { seriesKey: SeriesKey }) {
   if (!height || !payload) return <g />;
-  const top = [...SERIES].reverse().find((s) => payload[s.key] > 0)?.key;
-  const gap = top === seriesKey ? 0 : Math.min(2, height / 2);
-  return <Rectangle x={x} y={y + gap} width={width} height={height - gap} fill={fill} radius={top === seriesKey ? [3, 3, 0, 0] : 0} />;
+  const present = SERIES.filter((s) => payload[s.key] > 0);
+  const first = present[0]?.key === seriesKey;
+  const last = present[present.length - 1]?.key === seriesKey;
+  const gap = last ? 0 : Math.min(2, height / 2);
+  const r = width / 2;
+  return <Rectangle x={x} y={y + gap} width={width} height={height - gap} fill={fill} radius={[last ? r : 0, last ? r : 0, first ? r : 0, first ? r : 0]} />;
 }
 
-export function OutreachChart({ points, summary }: { points: DayPoint[]; summary: string }) {
+export type ChartView = 'bars' | 'area';
+
+export function OutreachChart({ points, summary, view = 'bars' }: { points: DayPoint[]; summary: string; view?: ChartView }) {
   const { data, weekly } = useMemo(() => group(points), [points]);
   const hoverId = useId().replace(/:/g, '');
   const tickOpts: Intl.DateTimeFormatOptions =
@@ -105,6 +110,27 @@ export function OutreachChart({ points, summary }: { points: DayPoint[]; summary
       </div>
       <div className="h-full" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
+          {view === 'area' ? (
+          <AreaChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
+            <defs>
+              {SERIES.map((s) => (
+                <linearGradient key={s.key} id={hoverId + s.key} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={s.color} stopOpacity={0.35} />
+                  <stop offset="100%" stopColor={s.color} stopOpacity={0.04} />
+                </linearGradient>
+              ))}
+            </defs>
+            <CartesianGrid vertical={false} stroke="var(--color-line)" />
+            <XAxis dataKey="date" tickFormatter={(v: string) => fmt(v, tickOpts)} tick={tick} tickLine={false} axisLine={{ stroke: 'var(--color-line-strong)' }} minTickGap={36} tickMargin={8} />
+            <YAxis allowDecimals={false} tickCount={4} tick={tick} tickLine={false} axisLine={false} width={44} />
+            <Tooltip content={(props) => <ChartTooltip {...props} weekly={weekly} />} cursor={{ stroke: 'var(--color-line-strong)' }} />
+            {/* Monotone curves never overshoot, so a quiet day still reads as zero. */}
+            {/* Failures sit on the baseline and empty series are dropped, so red never outlines healthy sends. */}
+            {[SERIES[2], SERIES[0], SERIES[1]].filter((s) => data.some((p) => p[s.key] > 0)).map((s) => (
+              <Area key={s.key} type="monotone" dataKey={s.key} name={s.label} stackId="v" stroke={s.color} strokeWidth={1.75} fill={'url(#' + hoverId + s.key + ')'} activeDot={{ r: 3, strokeWidth: 0 }} isAnimationActive={false} />
+            ))}
+          </AreaChart>
+          ) : (
           <BarChart data={data} barCategoryGap="28%" margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
             <defs>
               <linearGradient id={hoverId} x1="0" y1="0" x2="0" y2="1">
@@ -123,12 +149,15 @@ export function OutreachChart({ points, summary }: { points: DayPoint[]; summary
                 name={s.label}
                 fill={s.color}
                 stackId="v"
-                maxBarSize={20}
+                maxBarSize={12}
+                // Low volume: a fixed 12px pill, so a lone day looks intended.
+                barSize={points.reduce((n, p) => n + p.sent, 0) < 10 ? 12 : undefined}
                 shape={(props: unknown) => <Segment {...(props as SegmentProps)} seriesKey={s.key} />}
                 isAnimationActive={false}
               />
             ))}
           </BarChart>
+          )}
         </ResponsiveContainer>
       </div>
     </figure>

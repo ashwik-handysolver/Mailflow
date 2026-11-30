@@ -1,7 +1,7 @@
 import { Fragment, ReactNode, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronRight, ListFilter, Search } from 'lucide-react';
 import { Campaign, CampaignStatus } from '../../types/outreach';
-import { CARD } from '../ui/Card';
+import { CARD, PANEL } from '../ui/Card';
 import { Menu } from '../ui/Menu';
 import { formatFullDateTime, formatShortDate } from '../../utils/analytics';
 import { bounceRate, CampaignRow, deliveryRate, Summary, uniqueOpenRate } from '../../utils/outreachAnalytics';
@@ -81,6 +81,12 @@ function toTableRows(rows: CampaignRow[]): TableRow[] {
   });
 }
 
+const STATUS_PILL: Record<CampaignStatus, string> = {
+  Completed: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300',
+  Partial: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
+  Failed: 'bg-rose-500/10 text-rose-800 dark:text-rose-300',
+  Simulated: 'bg-muted/60 text-ink-2',
+};
 const STATUS_DOT: Record<CampaignStatus, string> = { Completed: 'bg-emerald-500', Partial: 'bg-amber-500', Failed: 'bg-rose-500', Simulated: 'bg-ink-4' };
 const STATUS_HINT: Record<CampaignStatus, string> = {
   Completed: 'All emails were accepted for delivery',
@@ -89,10 +95,10 @@ const STATUS_HINT: Record<CampaignStatus, string> = {
   Simulated: 'Sent through the simulator; no real email left MailFlow',
 };
 
-/** Campaign status: a dot and plain text, in its own column. */
+/** Campaign status pill, in its own column. */
 export function StatusChip({ status }: { status: CampaignStatus }) {
   return (
-    <span title={STATUS_HINT[status]} className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-ink-2">
+    <span title={STATUS_HINT[status]} className={cn('inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-medium', STATUS_PILL[status])}>
       <span className={cn('size-1.5 shrink-0 rounded-full', STATUS_DOT[status])} aria-hidden="true" />
       {status}
     </span>
@@ -135,6 +141,26 @@ function RateCell({
   );
 }
 
+/** Hover and keyboard-focus actions, laid over the end of the row. */
+function RowActions({ name, onView, onDuplicate }: { name: string; onView: () => void; onDuplicate?: () => void }) {
+  const button = 'h-7 rounded-md px-2 text-xs font-medium text-ink-2 hover:bg-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+  return (
+    <span
+      onClick={(e) => e.stopPropagation()}
+      className="pointer-events-none absolute right-11 top-1/2 flex -translate-y-1/2 items-center gap-0.5 whitespace-nowrap rounded-lg border border-line bg-surface p-0.5 opacity-0 shadow-sm transition-opacity duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100"
+    >
+      {onDuplicate && (
+        <button type="button" onClick={onDuplicate} aria-label={'Duplicate ' + name} className={button}>
+          Duplicate
+        </button>
+      )}
+      <button type="button" onClick={onView} aria-label={'View analytics for ' + name} className={button}>
+        View analytics
+      </button>
+    </span>
+  );
+}
+
 interface CampaignsTableProps {
   rows: CampaignRow[];
   onOpen: (campaign: Campaign) => void;
@@ -149,9 +175,11 @@ interface CampaignsTableProps {
   showSimulated?: boolean;
   /** Render as a standalone card (dashboard). */
   card?: boolean;
+  /** Opens the composer pre-filled from a campaign; undefined result means it can't be duplicated. */
+  duplicate?: (campaign: Campaign) => (() => void) | undefined;
 }
 
-export function CampaignsTable({ rows, onOpen, limit = 8, onViewAll, hideTitle, emptyText = 'No campaigns in this period', showSimulated = false, card = false }: CampaignsTableProps) {
+export function CampaignsTable({ rows, onOpen, limit = 8, onViewAll, hideTitle, emptyText = 'No campaigns in this period', showSimulated = false, card = false, duplicate }: CampaignsTableProps) {
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'sentAt', dir: 'desc' });
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
@@ -239,7 +267,7 @@ export function CampaignsTable({ rows, onOpen, limit = 8, onViewAll, hideTitle, 
     const recipients = isGroup ? t.recipients : c.campaign.recipientCount;
     return (
       <>
-        <td className={cn('px-3 text-right tabular-nums text-ink', card && 'xl:hidden 2xl:table-cell')}>{recipients}</td>
+        <td className={cn('px-3 text-right tabular-nums text-ink', onViewAll && 'xl:hidden 2xl:table-cell')}>{recipients}</td>
         <td className="px-3 text-right">
           <RateCell rate={deliveryR} num={s.delivered} den={s.sent} bar="var(--color-series-delivered)" />
         </td>
@@ -254,7 +282,7 @@ export function CampaignsTable({ rows, onOpen, limit = 8, onViewAll, hideTitle, 
   };
 
   return (
-    <section aria-label="Campaigns" className={cn(card && cn(CARD, 'overflow-hidden'))}>
+    <section aria-label="Campaigns" className={cn(card && (onViewAll ? cn(CARD, 'overflow-hidden') : PANEL))}>
       <header className={cn('flex flex-wrap items-center gap-3', card ? 'px-5 pb-2 pt-4' : 'mb-2.5', hideTitle ? 'justify-end' : 'justify-between')}>
         {!hideTitle && (
           <div className="flex items-center gap-1.5">
@@ -327,12 +355,12 @@ export function CampaignsTable({ rows, onOpen, limit = 8, onViewAll, hideTitle, 
           <>
             {/* Desktop and tablet: table */}
             <div className="hidden overflow-x-auto scrollbar-thin md:block">
-              <table className="w-full text-ui">
+              <table className={cn('w-full text-ui', card && !onViewAll && '[&_td+td]:border-l [&_td+td]:border-line/60 [&_td:last-child]:border-l-0!')}>
                 <thead>
                   <tr className={cn('border-b border-line text-left', '')}>
                     {th(null, 'Campaign', edgeL)}
                     {/* In the narrow dashboard column, delivered/opens already show their totals. */}
-                    {th('recipients', 'Recipients', cn('text-right', card && 'xl:hidden 2xl:table-cell'))}
+                    {th('recipients', 'Recipients', cn('text-right', onViewAll && 'xl:hidden 2xl:table-cell'))}
                     {th('delivered', 'Delivered', 'text-right')}
                     {th('openRate', 'Opens', 'hidden text-right md:table-cell')}
                     {th('bounceRate', 'Bounces', 'hidden text-right sm:table-cell')}
@@ -353,7 +381,7 @@ export function CampaignsTable({ rows, onOpen, limit = 8, onViewAll, hideTitle, 
                           onClick={() => openRow(r)}
                           className="group h-13 cursor-pointer border-b border-line transition-all duration-150 ease-out last:border-b-0 hover:bg-subtle/60"
                         >
-                          <td className={cn('w-full min-w-40 max-w-0 pr-3', edgeL)}>
+                          <td className={cn('min-w-40 max-w-0 pr-3', card ? 'w-[40%]' : 'w-full', edgeL)}>
                             <button
                               type="button"
                               aria-expanded={isGroup ? open : undefined}
@@ -381,7 +409,8 @@ export function CampaignsTable({ rows, onOpen, limit = 8, onViewAll, hideTitle, 
                           <td className="whitespace-nowrap px-3 tabular-nums text-ink-2" title={formatFullDateTime(new Date(r.sentAt).toISOString())}>
                             {formatShortDate(new Date(r.sentAt).toISOString())}
                           </td>
-                          <td className={cn('text-right text-ink-4 group-hover:text-ink-2', edgeR)}>
+                          <td className={cn('relative text-right text-ink-4 group-hover:text-ink-2', edgeR)}>
+                            {card && <RowActions name={r.name} onView={() => onOpen(r.sends[0].campaign)} onDuplicate={duplicate?.(r.sends[0].campaign)} />}
                             {/* Same place on every row: groups expand (chevron turns down), single sends open. */}
                             <ChevronRight className={cn('ml-auto size-4 transition-transform', isGroup && open && 'rotate-90')} aria-hidden="true" />
                           </td>

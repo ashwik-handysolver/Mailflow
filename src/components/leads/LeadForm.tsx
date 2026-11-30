@@ -11,6 +11,7 @@ import { LEAD_STATUS_COLOR } from '../common/StatusBadge';
 export const LEAD_STATUSES: LeadStatus[] = [
   'New',
   'Contacted',
+  'Replied',
   'Interested',
   'Follow-up',
   'Converted',

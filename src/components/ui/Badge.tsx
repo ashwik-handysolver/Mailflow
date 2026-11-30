@@ -44,12 +44,11 @@ export function VariableToken({ name, className, raw = false }: { name: string; 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 align-baseline text-[0.92em] font-medium leading-[1.35] text-accent-ink',
+        'inline-flex items-center rounded border border-accent/20 bg-accent/10 px-1.5 align-baseline font-mono text-xs font-medium text-accent-ink',
         className
       )}
       title={`{{${name}}}`}
     >
-      <span className="size-1 rounded-full bg-accent/70" aria-hidden="true" />
       {raw ? `{{${name}}}` : name}
     </span>
   );

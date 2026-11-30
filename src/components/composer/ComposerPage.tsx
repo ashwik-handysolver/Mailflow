@@ -3,7 +3,7 @@ import { Check, Send, X } from 'lucide-react';
 import { EmailTemplate, Lead } from '../../types/outreach';
 import { getFiles } from '../../utils/attachmentStore';
 import { EmailStyle } from '../../utils/emailTheme';
-import { refreshDeliveryEvents } from '../../utils/deliveryEvents';
+import { useCampaignSend } from '../../services/useCampaignSend';
 import { ComposeRequest, useNavigation, useWorkspace } from '../../app/WorkspaceContext';
 import { personalizeEmail, stripHtml } from '../../utils/personalization';
 import { isValidEmail } from '../../utils/leadHelpers';
@@ -26,6 +26,7 @@ function dateLabel() {
 export function ComposerPage({ request }: { request: ComposeRequest }) {
   const ws = useWorkspace();
   const emailProvider = useEmailProvider();
+  const sendCampaign = useCampaignSend();
   const { leads, templates, settings } = ws;
   const { navigate, returnPage, openComposer, setSelectedLeadIds } = useNavigation();
 
@@ -219,24 +220,19 @@ export function ComposerPage({ request }: { request: ComposeRequest }) {
     sendingRef.current = true;
     setConfirmSend(false);
 
-    const campaignId = `camp_${Date.now()}`;
     const name = effectiveName;
-    const templateName = selectedTemplate?.name ?? 'Custom email';
-    const templateId = selectedTemplate?.id ?? 'custom';
 
     setSendState({ phase: 'sending', completed: 0, total: recipients.length, sent: 0, failed: 0, records: [] });
     try {
-      const response = await emailProvider.sendPersonalizedBatch({
-        campaignId,
-        campaignName: name,
-        templateId,
-        templateName,
-        subjectTemplate: subject,
-        bodyHtmlTemplate: bodyHtml,
+      const response = await sendCampaign({
+        name,
+        template: selectedTemplate,
+        subject,
+        bodyHtml,
         recipients,
-        attachments: attachments.map((a) => a.file),
+        files: attachments.map((a) => a.file),
         emailStyle,
-        settings: { ...settings, includeSignatureByDefault: Boolean(signatureHtml) },
+        withSignature: Boolean(signatureHtml),
         onProgress: (p) =>
           setSendState((prev) =>
             prev.phase === 'sending'
@@ -244,34 +240,7 @@ export function ComposerPage({ request }: { request: ComposeRequest }) {
               : prev
           ),
       });
-      // Recorded only after the provider has returned its results.
-      ws.recordSimulatedCampaign({
-        campaignId,
-        campaignName: name,
-        templateId,
-        templateName,
-        records: response.records,
-        sentCount: response.sentCount,
-        failedCount: response.failedCount,
-        notify: false, // this page shows the result itself
-        simulated: response.simulated,
-        opensTracked: !response.simulated && settings.openTrackingEnabled === true,
-      });
       setSelectedLeadIds([]);
-      if (!response.simulated) void refreshDeliveryEvents().then(ws.applyDeliveryEvents);
-      const delivered = new Set(response.records.filter((r) => r.status === 'Sent').map((r) => r.leadId));
-      const fresh = recipients.filter((l) => delivered.has(l.id) && l.status === 'New');
-      if (fresh.length > 0) {
-        ws.addToast({
-          type: 'info',
-          persistent: true,
-          title: fresh.length === 1 ? `Mark ${fresh[0].fullName} as Contacted?` : `Mark ${fresh.length} new leads as Contacted?`,
-          action: {
-            label: 'Yes',
-            onClick: () => ws.updateLeadsStatus(fresh.map((l) => l.id), 'Contacted'),
-          },
-        });
-      }
       setSendState({ phase: 'done', sent: response.sentCount, failed: response.failedCount, records: response.records, campaignName: name });
     } catch (err) {
       setSendState({

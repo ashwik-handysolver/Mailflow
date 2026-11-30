@@ -10,6 +10,7 @@ import { Button } from '../ui/Button';
 import { Dropdown } from '../ui/Dropdown';
 import { EMAIL_STYLES, EmailStyle } from '../../utils/emailTheme';
 import { Field, Input } from '../ui/Field';
+import { VariableToken } from '../ui/Badge';
 import { Callout, SegmentedControl } from '../ui/Misc';
 import { RichTextEditor } from '../common/RichTextEditor';
 import { SubjectInput } from '../common/SubjectInput';
@@ -181,6 +182,7 @@ function Editor({ template, leads, settings, onClose, onSave }: TemplateEditorDi
           <SegmentedControl
             ariaLabel="Editor view"
             size="sm"
+            variant="pill"
             value={mobileView}
             onChange={setMobileView}
             options={[
@@ -195,7 +197,7 @@ function Editor({ template, leads, settings, onClose, onSave }: TemplateEditorDi
             onSubmit={submit}
             noValidate
             className={cn(
-              'space-y-4 overflow-y-auto scrollbar-thin px-5 py-5 lg:border-r lg:border-line',
+              'space-y-4 overflow-y-auto scrollbar-thin px-5 py-5 ',
               mobileView === 'preview' && 'hidden lg:block'
             )}
           >
@@ -290,7 +292,7 @@ function Editor({ template, leads, settings, onClose, onSave }: TemplateEditorDi
 
           <div
             className={cn(
-              'overflow-y-auto scrollbar-thin bg-canvas px-5 py-5 space-y-3',
+              'space-y-3 overflow-y-auto bg-canvas px-5 py-5 scrollbar-thin lg:border-l lg:border-line-strong/60',
               mobileView === 'edit' && 'hidden lg:block'
             )}
           >
@@ -311,10 +313,11 @@ function Editor({ template, leads, settings, onClose, onSave }: TemplateEditorDi
             {preview.hasMissingFields && (
               <Callout tone="warning" icon={<AlertTriangle />}>
                 {sampleLead?.fullName ?? 'This lead'} is missing{' '}
-                {preview.missingFields.map((f) => VARIABLE_LABELS[f].toLowerCase()).join(', ')} — highlighted below.
+                {[...preview.missingFields.map((f) => VARIABLE_LABELS[f].toLowerCase()), ...preview.missingCustom].join(', ')} — highlighted below.
               </Callout>
             )}
             <EmailPreview
+              className="rounded-xl border border-line bg-muted/30 p-2 sm:p-4"
               highlight
               emailStyle={values.style}
               attachments={files.map((f) => f.att)}
@@ -325,9 +328,9 @@ function Editor({ template, leads, settings, onClose, onSave }: TemplateEditorDi
               subjectHtml={preview.previewSubjectHtml}
               bodyHtml={preview.previewBodyHtml}
             />
-            <p className="text-xs text-ink-3">
+            <p className="flex flex-wrap items-center gap-1 text-xs leading-6 text-ink-3">
               {usedVariables.length > 0
-                ? `Uses ${usedVariables.map((v) => `{{${v}}}`).join(', ')}.`
+                ? <>Uses {usedVariables.map((v) => <VariableToken key={v} name={v} />)}</>
                 : 'This template has no personalization variables.'}
               {settings.includeSignatureByDefault && ' Your default signature is appended.'}
             </p>

@@ -1,7 +1,8 @@
 import { ReactNode } from 'react';
 import { ChevronRight, Mail } from 'lucide-react';
-import { LeadStatus } from '../../types/outreach';
-import { LEAD_STATUS_COLOR } from '../common/StatusBadge';
+import { Lead } from '../../types/outreach';
+import { formatRelativeTime } from '../../utils/analytics';
+import { Avatar } from '../ui/Misc';
 import { cn } from '../../lib/cn';
 import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
@@ -94,7 +95,7 @@ function BounceGauge({ value, hard, sent, limit }: { value: number; hard: number
         <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-ink ring-2 ring-surface" style={{ left: at(limit) }} />
       </div>
       <div className="relative mt-2 h-4 text-2xs tabular-nums text-ink-3" aria-hidden="true">
-        <span className="absolute left-0">0%</span>
+        {limit / max > 0.18 && <span className="absolute left-0">0%</span>}
         <span className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: at(limit) }}>
           {limit}% limit
         </span>
@@ -107,6 +108,7 @@ function BounceGauge({ value, hard, sent, limit }: { value: number; hard: number
 export function DeliverabilityPanel({
   atRisk,
   mailbox,
+  quota,
   gauge,
   issues,
   rows,
@@ -116,6 +118,7 @@ export function DeliverabilityPanel({
   atRisk: boolean;
   /** Connected sending identity, shown as a chip. */
   mailbox?: { label: string; note: string; ok: boolean };
+  quota?: { sent: number; limit: number };
   /** Null when nothing was sent in the period. */
   gauge: { value: number; hard: number; sent: number; limit: number } | null;
   issues: ActItem[];
@@ -126,27 +129,62 @@ export function DeliverabilityPanel({
 }) {
   const critical = issues.some((i) => i.severity === 'critical');
   return (
-    <Card aria-label="Deliverability">
+    <Card aria-label="Sender account">
       <CardHeader
-        title="Deliverability"
+        title="Sender account"
         className="px-5 pt-4"
         meta={null}
         action={
           <span className="flex items-center gap-2">
-            <span className={cn('text-xs', atRisk ? 'font-medium text-danger' : 'text-ink-3')}>{atRisk ? 'At risk' : issues.length > 0 ? 'Needs review' : gauge ? 'Healthy' : 'No sends yet'}</span>
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5 text-xs font-medium',
+                atRisk ? 'text-danger' : issues.length > 0 ? 'text-warning' : gauge ? 'text-success' : 'text-ink-3'
+              )}
+            >
+              <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+              {atRisk ? 'At risk' : issues.length > 0 ? 'Needs review' : gauge ? 'Healthy' : 'No sends yet'}
+            </span>
             {headerAction}
           </span>
         }
       />
       <div className="px-5 pb-4 pt-2">
+        {!fallback && mailbox && (
+          <div className="mb-4">
+            <div className="flex items-center gap-2.5 rounded-lg bg-subtle/70 px-3 py-2">
+              <Mail className="size-4 shrink-0 text-ink-3" strokeWidth={1.5} aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink" title={mailbox.label}>
+                {mailbox.label}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-2xs text-ink-3">
+                <span className={cn('size-1.5 rounded-full', mailbox.ok ? 'bg-emerald-500' : 'bg-ink-4')} aria-hidden="true" />
+                {mailbox.note}
+              </span>
+            </div>
+            {quota && (
+              <div className="mt-3">
+                <p className="text-xs tabular-nums text-ink-3" title="Resets at 00:00 UTC">
+                  <span className="font-medium text-ink">
+                    {quota.sent} of {quota.limit}
+                  </span>{' '}
+                  sent today ({Math.max(0, quota.limit - quota.sent)} remaining)
+                </p>
+                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                  <div className={cn('h-full rounded-full', quota.sent >= quota.limit ? 'bg-warning' : 'bg-ink')} style={{ width: (quota.limit > 0 ? Math.min(1, quota.sent / quota.limit) : 0) * 100 + '%' }} />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         {gauge ? <BounceGauge {...gauge} /> : <p className="text-xs text-ink-3">Nothing sent in this period, so there is no bounce rate yet.</p>}
 
         {issues.length > 0 && (
           <div className={cn('mt-4 rounded-lg px-3.5', critical ? 'bg-danger-soft/70' : 'bg-warning-soft/70')}>
             <ul className="divide-y divide-ink/5">
               {issues.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
+                <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5">
+                  <div className="min-w-36 flex-1">
                     <p className="text-ui font-medium text-ink">{i.title}</p>
                     {i.why && <p className="text-xs text-ink-2 [overflow-wrap:anywhere]">{i.why}</p>}
                   </div>
@@ -162,18 +200,6 @@ export function DeliverabilityPanel({
         <div className="mt-4">
           {fallback ?? (
             <>
-              {mailbox && (
-                <div className="flex items-center gap-2.5 rounded-lg bg-subtle/70 px-3 py-2">
-                  <Mail className="size-4 shrink-0 text-ink-3" strokeWidth={1.5} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink" title={mailbox.label}>
-                    {mailbox.label}
-                  </span>
-                  <span className="inline-flex shrink-0 items-center gap-1.5 text-2xs text-ink-3">
-                    <span className={cn('size-1.5 rounded-full', mailbox.ok ? 'bg-emerald-500' : 'bg-ink-4')} aria-hidden="true" />
-                    {mailbox.note}
-                  </span>
-                </div>
-              )}
               {/* Label over value in a tight grid, so the eye never crosses a gap. */}
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
                 {rows.map((r) => (
@@ -204,61 +230,83 @@ export function DeliverabilityPanel({
 }
 
 /* ------------------------------------------------------------------ */
-/* Next steps: lead tasks, one quiet row each. */
+/* Action queue: who to email next, and what to send them. */
 
-export function NextSteps({ items }: { items: ActItem[] }) {
-  if (items.length === 0) return null;
+const QUEUE_SIZE = 3;
+const small = 'text-[11px] font-medium text-ink-3';
+const rowLink = 'shrink-0 rounded text-xs font-medium text-ink-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+
+export function ActionQueue({
+  due,
+  tasks,
+  onOpenLead,
+  onFollowUp,
+}: {
+  /** Leads whose follow-up is due, longest-waiting first. */
+  due: Lead[];
+  /** Other lead tasks. */
+  tasks: ActItem[];
+  onOpenLead: (id: string) => void;
+  onFollowUp: (ids: string[]) => void;
+}) {
   return (
-    <ul className="divide-y divide-line">
-      {items.map((t) => (
-        <li key={t.id} className="flex items-center gap-3 px-5 py-2.5 transition-all duration-150 ease-out hover:bg-subtle/60">
-          <button type="button" onClick={t.onOpen} className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-            <span className="block truncate text-ui text-ink">
-              {t.title} <span className="tabular-nums text-ink-3">{t.count}</span>
-            </span>
-            {t.why && <span className="block truncate text-xs text-ink-3">{t.why}</span>}
-          </button>
-          {t.action && (
-            <button
-              type="button"
-              onClick={t.action.onClick}
-              className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-md text-xs font-medium text-ink-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              {t.action.label}
-              <ChevronRight className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+    <Card aria-label="Action queue" className="overflow-hidden">
+      <CardHeader title="Action queue" className="px-5 pt-4" meta={null} />
+
+      <section aria-label="Pending follow-ups" className="pt-1.5">
+        <div className="flex h-7 items-center justify-between px-5">
+          <h3 className={small}>
+            Pending follow-ups <span className="tabular-nums">{due.length}</span>
+          </h3>
+          {due.length > 1 && (
+            <button type="button" onClick={() => onFollowUp(due.map((l) => l.id))} className={rowLink}>
+              Email all {due.length}
             </button>
           )}
-        </li>
-      ))}
-    </ul>
-  );
-}
+        </div>
+        {due.length === 0 ? (
+          <p className="px-5 pb-3 text-xs text-ink-2">You're caught up. No follow-ups are due.</p>
+        ) : (
+          <ul className="pb-1.5">
+            {due.slice(0, QUEUE_SIZE).map((l) => (
+              <li key={l.id} className="flex items-center gap-3 px-5 py-1.5 transition-all duration-150 ease-out hover:bg-subtle/60">
+                <button type="button" onClick={() => onOpenLead(l.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                  <Avatar name={l.fullName} status={l.status} className="size-7! text-[10px]!" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-ui font-medium text-ink">{l.fullName}</span>
+                    <span className="block truncate text-xs text-ink-3">
+                      {[l.company, l.lastContacted ? formatRelativeTime(l.lastContacted) : 'never contacted'].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                </button>
+                <Button variant="secondary" size="sm" className="shrink-0" onClick={() => onFollowUp([l.id])} aria-label={'Follow up with ' + l.fullName}>
+                  Follow up
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {due.length > QUEUE_SIZE && <p className="px-5 pb-2.5 text-xs tabular-nums text-ink-3">and {due.length - QUEUE_SIZE} more</p>}
+      </section>
 
-/* ------------------------------------------------------------------ */
-/* Pipeline: one segmented bar and a legend that filters Leads. */
+      {tasks.length > 0 && (
+        <ul className="divide-y divide-line border-t border-line">
+          {tasks.map((t) => (
+            <li key={t.id} className="flex items-center gap-3 px-5 py-2 transition-all duration-150 ease-out hover:bg-subtle/60">
+              <button type="button" onClick={t.onOpen} className="min-w-0 flex-1 truncate rounded text-left text-ui text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                {t.title} <span className="tabular-nums text-ink-3">{t.count}</span>
+              </button>
+              {t.action && (
+                <button type="button" onClick={t.action.onClick} className={cn(rowLink, 'inline-flex items-center gap-0.5')}>
+                  {t.action.label}
+                  <ChevronRight className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
-const STAGES: LeadStatus[] = ['New', 'Contacted', 'Interested', 'Follow-up', 'Converted', 'Not Interested'];
-
-export function PipelineSnapshot({ counts, onSelect }: { counts: Record<LeadStatus, number>; onSelect: (s: LeadStatus) => void }) {
-  const max = Math.max(...STAGES.map((s) => counts[s]));
-  if (max === 0) return <p className="px-5 pb-4 text-xs text-ink-3">No leads yet</p>;
-  return (
-    <ul className="px-3 pb-3">
-      {STAGES.filter((s) => counts[s] > 0).map((s) => (
-        <li key={s}>
-          <button
-            type="button"
-            onClick={() => onSelect(s)}
-            className="flex h-7 w-full items-center gap-3 rounded-md px-2 text-xs transition-all duration-150 ease-out hover:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <span className="w-24 shrink-0 text-left text-ink-3">{s}</span>
-            <span className="h-1 flex-1" aria-hidden="true">
-              <span className="block h-full min-w-1 rounded-full" style={{ width: (counts[s] / max) * 100 + '%', background: LEAD_STATUS_COLOR[s] }} />
-            </span>
-            <span className="w-5 shrink-0 text-right font-medium tabular-nums text-ink">{counts[s]}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
+    </Card>
   );
 }

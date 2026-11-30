@@ -3,6 +3,7 @@ export type NavPage = 'dashboard' | 'leads' | 'templates' | 'campaigns' | 'setti
 export type LeadStatus =
   | 'New'
   | 'Contacted'
+  | 'Replied'
   | 'Interested'
   | 'Follow-up'
   | 'Converted'
@@ -19,6 +20,11 @@ export interface Lead {
   lastContacted: string | null;
   roleTitle?: string;
   notes?: string;
+  linkedinUrl?: string;
+  /** Extra template variables for this lead: { city: 'Pune' } fills {{city}}. */
+  customFields?: Record<string, string>;
+  /** Dated notes shown in the lead's activity feed, newest first. */
+  noteLog?: { id: string; at: string; text: string }[];
   createdAt: string;
 }
 

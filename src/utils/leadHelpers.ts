@@ -119,6 +119,7 @@ export interface CsvParseResult {
 const VALID_STATUSES: LeadStatus[] = [
   'New',
   'Contacted',
+  'Replied',
   'Interested',
   'Follow-up',
   'Converted',

@@ -168,7 +168,7 @@ interface DrawerProps {
   /** Accessible label for the drawer. */
   label: string;
   children: ReactNode;
-  width?: 'md' | 'lg';
+  width?: 'sm' | 'md' | 'lg';
 }
 
 export function Drawer({ open, onClose, label, children, width = 'md' }: DrawerProps) {
@@ -193,7 +193,7 @@ export function Drawer({ open, onClose, label, children, width = 'md' }: DrawerP
         tabIndex={-1}
         className={cn(
           'relative h-full w-full bg-surface border-l border-line shadow-dialog flex flex-col outline-none animate-slide-in-right',
-          width === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-[480px]'
+          width === 'lg' ? 'sm:max-w-2xl' : width === 'sm' ? 'sm:max-w-[440px]' : 'sm:max-w-[480px]'
         )}
       >
         {children}
@@ -263,7 +263,7 @@ export function ConfirmDialog({
             disabled={loading}
             className={cn(
               'h-8 px-3 rounded-md text-ui font-medium disabled:opacity-60',
-              destructive ? 'bg-danger text-white hover:bg-danger-hover' : 'bg-ink text-canvas hover:bg-ink/85'
+              destructive ? 'bg-danger text-white dark:text-zinc-950 hover:bg-danger-hover' : 'bg-ink text-canvas hover:bg-ink/85'
             )}
           >
             {confirmLabel}

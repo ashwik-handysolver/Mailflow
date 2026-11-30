@@ -49,8 +49,8 @@ function inlineBodyStyles(html: string, accent: string): string {
 function documentShell(inner: string, background: string, preview: boolean): string {
   // Preview-only CSS shows filled/missing variables the same way as the app.
   const previewCss = preview
-    ? `.mf-var-filled{background:#fff1e6;color:#9a3412;border-radius:3px;padding:0 2px}
-       .missing-var-highlight{background:#fff8eb;color:#92400e;box-shadow:inset 0 -1.5px 0 #e3a008;border-radius:3px;padding:0 4px;font-family:monospace;font-size:.82em}`
+    ? `.mf-var-filled{background:#fff1e6;color:#9a3412;border:1px solid #fed7aa;border-radius:4px;padding:0 5px;font-family:monospace;font-size:12px}
+       .missing-var-highlight{background:#fff8eb;color:#92400e;border:1px solid #fcd34d;border-radius:3px;padding:0 4px;font-family:monospace;font-size:.82em}`
     : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">

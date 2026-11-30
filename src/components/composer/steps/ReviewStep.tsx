@@ -55,6 +55,7 @@ export function ReviewStep({
   const invalid = personalizations.filter((p) => !p.validEmail);
   const missing = personalizations.filter((p) => p.validEmail && p.result.hasMissingFields);
   const missingFields = Array.from(new Set(missing.flatMap((p) => p.result.missingFields)));
+  const missingCustom = Array.from(new Set(missing.flatMap((p) => p.result.missingCustom)));
   const deliverable = personalizations.length - invalid.length;
 
   return (
@@ -134,7 +135,10 @@ export function ReviewStep({
             }
             detail={
               missing.length > 0
-                ? `No ${missingFields.map((f) => VARIABLE_LABELS[f].toLowerCase()).join(' or ')} — generic wording will be used.`
+                ? [
+                        missingFields.length > 0 && `No ${missingFields.map((f) => VARIABLE_LABELS[f].toLowerCase()).join(' or ')}: generic wording will be used.`,
+                        missingCustom.length > 0 && `No value for ${missingCustom.map((k) => `{{${k}}}`).join(', ')}: it will be left blank.`,
+                      ].filter(Boolean).join(' ')
                 : undefined
             }
             action={

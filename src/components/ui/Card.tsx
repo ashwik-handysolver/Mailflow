@@ -5,6 +5,9 @@ import { InfoTip } from './InfoTip';
 /** The one card surface: white, hairline border, a whisper of shadow. */
 export const CARD = 'rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.03)]';
 
+/** Container for full-page tables and lists. Clip (not hidden) keeps sticky headers working. */
+export const PANEL = 'overflow-clip rounded-2xl border border-line bg-surface shadow-sm';
+
 export function Card({ children, className, as: Tag = 'section', ...rest }: { children: ReactNode; className?: string; as?: 'section' | 'div'; 'aria-label'?: string; 'aria-labelledby'?: string }) {
   return (
     <Tag className={cn(CARD, className)} {...rest}>

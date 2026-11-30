@@ -21,7 +21,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
     'bg-surface text-ink border border-line-strong hover:bg-subtle active:bg-muted disabled:text-ink-4',
   ghost: 'text-ink-2 hover:text-ink hover:bg-subtle active:bg-muted disabled:text-ink-4',
   danger:
-    'bg-danger text-white hover:bg-danger-hover disabled:bg-danger/45',
+    'bg-danger text-white dark:text-zinc-950 hover:bg-danger-hover disabled:bg-danger/45',
   link: 'text-accent hover:text-accent-hover hover:underline underline-offset-2 px-0! h-auto!',
 };
 

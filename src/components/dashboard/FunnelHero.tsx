@@ -3,7 +3,8 @@ import { cn } from '../../lib/cn';
 import { DayPoint, pct, Summary } from '../../utils/outreachAnalytics';
 import { Button } from '../ui/Button';
 import { Card, CARD } from '../ui/Card';
-import { BOUNCE_LIMIT, OutreachChart, VOLUME_LEGEND } from './OutreachChart';
+import { SegmentedControl } from '../ui/Misc';
+import { BOUNCE_LIMIT, ChartView, OutreachChart, VOLUME_LEGEND } from './OutreachChart';
 
 /** Below this many emails a rate is too noisy to read much into. */
 export const LOW_SAMPLE = 10;
@@ -14,6 +15,15 @@ export type FunnelStage = 'sent' | 'delivered' | 'opened' | 'bounced' | 'failed'
 export function rateText(num: number, den: number): string {
   if (den === 0) return '—';
   return den < LOW_SAMPLE ? num + ' of ' + den : rate(num, den);
+}
+
+const VIEW_KEY = 'mailflow_chart_view';
+function readView(): ChartView {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === 'area' ? 'area' : 'bars';
+  } catch {
+    return 'bars';
+  }
 }
 
 const rate = (n: number, d: number) => (d > 0 ? pct(n, d)!.toFixed(1) + '%' : '—');
@@ -44,7 +54,9 @@ function Note({ label, children }: { label: string; children: ReactNode }) {
 function Kpi({
   label,
   tip,
+  noteLabel = 'Estimate',
   value,
+  badge,
   context,
   aside,
   tone = 'default',
@@ -52,7 +64,10 @@ function Kpi({
 }: {
   label: string;
   tip?: ReactNode;
+  noteLabel?: string;
   value: string;
+  /** Shown instead of the figure when there is none by choice. */
+  badge?: ReactNode;
   context: ReactNode;
   /** Secondary control that sits above the tile's hit area. */
   aside?: ReactNode;
@@ -71,9 +86,9 @@ function Kpi({
       )}
       <div className="flex h-4 items-center justify-between gap-2 text-xs font-medium text-ink-3">
         <span className="whitespace-nowrap">{label}</span>
-        {tip && <Note label="Estimate">{tip}</Note>}
+        {tip && <Note label={noteLabel}>{tip}</Note>}
       </div>
-      <p className={cn('mt-1 text-2xl font-semibold leading-8 tracking-tight tabular-nums', tone === 'danger' ? 'text-danger' : 'text-ink')}>{value}</p>
+      {badge ? <div className="mt-1.5 flex min-h-8 items-center">{badge}</div> : <p className={cn('mt-1 font-mono text-2xl font-semibold leading-8 tracking-tight tabular-nums', tone === 'danger' ? 'text-danger' : 'text-ink')}>{value}</p>}
       <div className="mt-1 flex h-4 items-center justify-between gap-2 whitespace-nowrap text-xs tabular-nums text-ink-3">
         <span className="truncate font-mono tracking-tight">{context}</span>
         {aside && <span className="relative z-10 shrink-0">{aside}</span>}
@@ -93,6 +108,7 @@ export function FunnelHero({
   onCompose,
   onWiderRange,
   onNarrowRange,
+  trackingOn,
 }: {
   cur: Summary;
   series: DayPoint[];
@@ -105,7 +121,18 @@ export function FunnelHero({
   onWiderRange?: () => void;
   /** Switches to 7 days; passed only when every send in range happened in the last week. */
   onNarrowRange?: () => void;
+  trackingOn: boolean;
 }) {
+  const [view, setView] = useState<ChartView>(readView);
+  const changeView = (v: ChartView) => {
+    setView(v);
+    try {
+      window.localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      // Preference only; safe to ignore.
+    }
+  };
+
   if (cur.attempted === 0) {
     return (
       <Card aria-labelledby="funnel-title" className="flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -167,12 +194,18 @@ export function FunnelHero({
         />
         <Kpi
           label="Open rate"
-          tip="Opens are detected by a tracking pixel. Mail apps that preload or block images can inflate or hide them."
+          badge={
+            !tracked && !trackingOn ? (
+              <span className="rounded-md bg-subtle px-2 py-1 text-[11px] font-medium leading-tight text-ink-2">Disabled · Preserves deliverability</span>
+            ) : undefined
+          }
+          noteLabel={tracked || trackingOn ? 'Estimate' : 'Why?'}
+          tip={tracked || trackingOn ? "Opens are detected by a tracking pixel. Mail apps that preload or block images can inflate or hide them." : 'Tracking adds a hidden image to each email, which some spam filters count against you. Leaving it off keeps emails plain; you just won\'t see opens.'}
           value={tracked ? rate(cur.uniqueOpens, cur.openEligible) : '—'}
-          context={tracked ? cur.uniqueOpens + ' / ' + cur.openEligible + ' opened' : 'Not tracked'}
+          context={tracked ? cur.uniqueOpens + ' / ' + cur.openEligible + ' opened' : trackingOn ? 'No tracked sends' : ''}
           onClick={cur.uniqueOpens > 0 ? () => onOpenStage('opened') : undefined}
           aside={
-            tracked ? undefined : (
+            tracked || trackingOn ? undefined : (
               <button type="button" onClick={onEnableTracking} className={textLink}>
                 Turn on
               </button>
@@ -191,7 +224,18 @@ export function FunnelHero({
       <Card aria-label="Sending volume and engagement" className="px-5 pb-4 pt-4">
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h2 className="text-sm font-medium text-ink">Sending volume</h2>
-          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Legend">
+          <SegmentedControl
+            ariaLabel="Chart style"
+            size="sm"
+            variant="pill"
+            value={view}
+            options={[
+              { value: 'bars', label: 'Bars' },
+              { value: 'area', label: 'Area' },
+            ]}
+            onChange={changeView}
+          />
+          <ul className="flex w-full flex-wrap items-center gap-x-4 gap-y-1" aria-label="Legend">
             {VOLUME_LEGEND.map((s) => (
               <li key={s.key} className="flex items-center gap-1.5 text-xs text-ink-3">
                 <span className="size-1.5 rounded-full" style={{ background: s.color }} aria-hidden="true" />
@@ -201,7 +245,7 @@ export function FunnelHero({
           </ul>
         </header>
         <div className="mt-4 h-[190px]">
-          <OutreachChart points={series} summary={summary} />
+          <OutreachChart points={series} summary={summary} view={view} />
         </div>
         {(lowSample || sparse) && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 border-t border-line pt-2 text-[11px] tabular-nums text-ink-3">

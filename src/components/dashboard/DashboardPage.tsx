@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Campaign, LeadStatus } from '../../types/outreach';
+import { Campaign } from '../../types/outreach';
 import { useNavigation, useWorkspace } from '../../app/WorkspaceContext';
 import { formatRelativeTime, formatShortDate, toLocalIsoDate } from '../../utils/analytics';
 import { dueFollowUps, FOLLOW_UP_AFTER_DAYS } from '../../utils/followUps';
 import { useDeliveryEvents, useDeliveryEventsStatus, refreshDeliveryEvents } from '../../utils/deliveryEvents';
 import { listMailboxes, SendingMailbox } from '../../utils/mailboxes';
-import { buildActivity, rankLeads } from '../../utils/dashboardData';
+import { buildActivity, defaultRangeDays, rankLeads } from '../../utils/dashboardData';
 import { supabase } from '../../lib/supabase';
 import { cn } from '../../lib/cn';
 import {
@@ -23,7 +23,10 @@ import {
   summarize,
 } from '../../utils/outreachAnalytics';
 import { PageContainer, PageHeader } from '../layout/PageHeader';
-import { Card, CardAction, CardHeader } from '../ui/Card';
+import { Mail, Plus } from 'lucide-react';
+import { Button } from '../ui/Button';
+import { CardAction } from '../ui/Card';
+import { QuickLaunch } from './QuickLaunch';
 import { CampaignsTable } from './CampaignsTable';
 import { DateRangeControl } from './DateRangeControl';
 import { RecordRow, RecordsDrawer, RecordsView } from './RecordsDrawer';
@@ -31,19 +34,17 @@ import { FunnelHero, FunnelStage } from './FunnelHero';
 import { BOUNCE_LIMIT } from './OutreachChart';
 import { EngagementStream } from './EngagementStream';
 import {
+  ActionQueue,
   ActItem,
   DeliverabilityPanel,
   HealthRow,
   InlineError,
   LiveBadge,
   LiveState,
-  NextSteps,
-  PipelineSnapshot,
   Severity,
   SkeletonRows,
 } from './DashboardModules';
 
-const STATUSES: LeadStatus[] = ['New', 'Contacted', 'Interested', 'Follow-up', 'Converted', 'Not Interested'];
 const SEVERITY_ORDER: Record<Severity, number> = { critical: 0, warning: 1, task: 2 };
 const INTERESTED_NUDGE_DAYS = 3;
 const ACTIVITY_LIMIT = 8;
@@ -74,7 +75,8 @@ function greetingName(name: string) {
 
 /* ---------- Range in the URL (#/dashboard?range=30), so a view can be shared or bookmarked ---------- */
 
-function readRangeFromUrl(): { preset: RangePreset; range: DateRange } {
+/** Null when the URL names no range, so the dashboard picks one from the data. */
+function readRangeFromUrl(): { preset: RangePreset; range: DateRange } | null {
   const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
   const r = q.get('range');
   if (r === '7' || r === '30' || r === '90') return { preset: Number(r) as RangePreset, range: presetRange(Number(r)) };
@@ -86,7 +88,7 @@ function readRangeFromUrl(): { preset: RangePreset; range: DateRange } {
     if (!Number.isNaN(f.getTime()) && !Number.isNaN(t.getTime()) && f <= t)
       return { preset: 'custom', range: { from: startOfDay(f), to: endOfDay(t) } };
   }
-  return { preset: 30, range: presetRange(30) };
+  return null;
 }
 
 function writeRangeToUrl(preset: RangePreset, range: DateRange) {
@@ -102,13 +104,20 @@ function writeRangeToUrl(preset: RangePreset, range: DateRange) {
 }
 
 export function DashboardPage() {
-  const { leads, campaigns, settings } = useWorkspace();
-  const { navigate, openComposer } = useNavigation();
+  const { leads, templates, campaigns, settings } = useWorkspace();
+  const { navigate, openComposer, openQuick } = useNavigation();
   const events = useDeliveryEvents();
   const eventsStatus = useDeliveryEventsStatus();
 
-  const [{ preset, range }, setView] = useState(readRangeFromUrl);
-  useEffect(() => writeRangeToUrl(preset, range), [preset, range]);
+  const facts = useMemo(() => buildFacts(campaigns, events), [campaigns, events]);
+  const [chosen, setView] = useState(readRangeFromUrl);
+  const autoDays = useMemo(() => defaultRangeDays(facts.map((f) => f.sentAt)), [facts]);
+  const autoRange = useMemo(() => ({ preset: autoDays as RangePreset, range: presetRange(autoDays) }), [autoDays]);
+  const { preset, range } = chosen ?? autoRange;
+  // Only a range the user picked goes in the URL; the automatic one stays automatic.
+  useEffect(() => {
+    if (chosen) writeRangeToUrl(chosen.preset, chosen.range);
+  }, [chosen]);
 
   const [records, setRecords] = useState<RecordsView | null>(null);
 
@@ -139,7 +148,6 @@ export function DashboardPage() {
   }, [loadMailboxes, loadUnsubscribes]);
 
   // ----- Data (real sends only; simulated sends never count) -----
-  const facts = useMemo(() => buildFacts(campaigns, events), [campaigns, events]);
   const current = useMemo(() => facts.filter((f) => inRange(f.sentAt, range)), [facts, range]);
   const cur = useMemo(() => summarize(current), [current]);
   const series = useMemo(() => dailySeries(facts, range), [facts, range]);
@@ -155,7 +163,21 @@ export function DashboardPage() {
   );
   const weekStart = presetRange(7).from.getTime();
   const allInLastWeek = preset !== 7 && current.length > 0 && current.every((f) => f.sentAt >= weekStart);
-  const counts = Object.fromEntries(STATUSES.map((s) => [s, leads.filter((l) => l.status === s).length])) as Record<LeadStatus, number>;
+
+  // Most-sent templates first; unused ones keep their order behind them.
+  const topTemplates = useMemo(() => {
+    const uses = new Map<string, number>();
+    for (const c of campaigns) if (c.status !== 'Simulated') uses.set(c.templateId, (uses.get(c.templateId) ?? 0) + c.sentCount);
+    return [...templates].sort((a, b) => (uses.get(b.id) ?? 0) - (uses.get(a.id) ?? 0)).slice(0, 4);
+  }, [campaigns, templates]);
+  /** Same template and recipients, minus bounced addresses. Opens for review; sends nothing. */
+  const duplicate = (c: Campaign) => {
+    if (!templates.some((t) => t.id === c.templateId)) return undefined;
+    return () => {
+      const bad = new Set(facts.filter((f) => f.outcome === 'hard_bounce').map((f) => f.leadId));
+      openComposer({ leadIds: [...new Set(c.recipientRecords.map((r) => r.leadId))].filter((id) => !bad.has(id)), templateId: c.templateId });
+    };
+  };
 
   // ----- Drill-downs: every number opens the records behind it -----
   const openLead = (id: string) => {
@@ -308,7 +330,7 @@ export function DashboardPage() {
     });
   act.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
   const issues = act.filter((a) => a.severity !== 'task');
-  const tasks = act.filter((a) => a.severity === 'task');
+  const tasks = act.filter((a) => a.severity === 'task' && a.id !== 'followups');
 
   // ----- Sending health -----
   const active = (mailboxes ?? []).filter((m) => m.status === 'active');
@@ -326,9 +348,6 @@ export function DashboardPage() {
         { label: 'Open tracking', value: settings.openTrackingEnabled ? 'On' : 'Off', tone: 'muted' },
       ]
     : [
-        ...(active.length > 0
-          ? [{ label: 'Today', value: `${sentToday} of ${limit} sent`, meter: limit > 0 ? sentToday / limit : 0, tone: (sentToday >= limit ? 'warn' : 'ok') as HealthRow['tone'] }]
-          : []),
         {
           label: 'Unsubscribes',
           value: unsubError ? 'Couldn\'t load' : unsubscribes === null ? '…' : String(unsubsInRange.length),
@@ -373,17 +392,24 @@ export function DashboardPage() {
     <div className="min-h-full bg-canvas">
       <PageHeader
         wide
+        className="mx-0! max-w-[1480px]!"
         title={`${greeting()}, ${firstName}`}
         meta={<LiveBadge state={live} />}
         description={eventsStatus === 'loading' ? 'Syncing delivery data…' : undefined}
         actions={
-          <div className="flex items-center">
+          <div className="flex flex-wrap items-center gap-2">
             <DateRangeControl preset={preset} range={range} onChange={(p, r) => setView({ preset: p, range: r })} />
+            <Button leadingIcon={<Mail strokeWidth={1.5} />} onClick={() => openQuick()}>
+              Quick Outreach
+            </Button>
+            <Button variant="primary" leadingIcon={<Plus strokeWidth={1.75} />} onClick={() => openComposer()}>
+              New Campaign
+            </Button>
           </div>
         }
       />
 
-      <PageContainer wide className="pt-5 lg:pt-6">
+      <PageContainer wide className="mx-0! max-w-[1480px]! pt-5 lg:pt-6">
         {/* Reading order on every screen: volume, health, campaigns. On xl the rail sits beside both. */}
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12 xl:grid-rows-[auto_1fr] xl:gap-x-6">
           <div className="min-w-0 space-y-4 xl:col-span-8">
@@ -392,6 +418,7 @@ export function DashboardPage() {
               series={series}
               onOpenStage={openStage}
               onEnableTracking={() => navigate('settings')}
+              trackingOn={Boolean(settings.openTrackingEnabled)}
               emptyRangeLabel={shortRange(range)}
               onCompose={() => openComposer()}
               onWiderRange={preset === 90 ? undefined : () => setView({ preset: 90, range: presetRange(90) })}
@@ -406,6 +433,7 @@ export function DashboardPage() {
             <DeliverabilityPanel
               atRisk={atRisk}
               mailbox={mailbox}
+              quota={active.length > 0 ? { sent: sentToday, limit } : undefined}
               gauge={hardRate === null ? null : { value: hardRate, hard: cur.hardBounces, sent: cur.sent, limit: BOUNCE_LIMIT }}
               issues={issues}
               rows={healthRows}
@@ -419,17 +447,12 @@ export function DashboardPage() {
               }
             />
 
-            <Card aria-label="Pipeline" className="overflow-hidden">
-              <CardHeader title="Pipeline" className="px-5 pt-4" meta={null} />
-              <div className="pt-1.5">
-                <PipelineSnapshot counts={counts} onSelect={(s) => navigate('leads', { leadStatus: s })} />
-              </div>
-              {tasks.length > 0 && (
-                <div className="border-t border-line">
-                  <NextSteps items={tasks} />
-                </div>
-              )}
-            </Card>
+            <ActionQueue
+              due={followUps}
+              tasks={tasks}
+              onOpenLead={openLead}
+              onFollowUp={(ids) => openQuick({ leadIds: ids })}
+            />
 
             <EngagementStream
               leads={engaged}
@@ -444,7 +467,8 @@ export function DashboardPage() {
           </aside>
 
           <div className="min-w-0 space-y-4 xl:col-span-8">
-            <CampaignsTable card rows={rows} onOpen={(c) => navigate('campaigns', { openCampaignId: c.id })} limit={5} onViewAll={() => navigate('campaigns')} />
+            <QuickLaunch templates={topTemplates} onSend={(id) => openQuick({ templateId: id })} onNew={() => navigate('templates', { createTemplate: true })} />
+            <CampaignsTable card duplicate={duplicate} rows={rows} onOpen={(c) => navigate('campaigns', { openCampaignId: c.id })} limit={5} onViewAll={() => navigate('campaigns')} />
           </div>
         </div>
       </PageContainer>

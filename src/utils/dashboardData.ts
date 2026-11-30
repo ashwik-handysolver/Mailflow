@@ -285,3 +285,12 @@ export function mergeStream(leads: LeadEngagement[], events: ActivityEntry[]): S
   }
   return items.sort((a, b) => b.at - a.at);
 }
+
+/** Fewer real sends than this in 30 days makes a 30-day chart mostly empty. */
+export const LOW_VOLUME = 20;
+
+/** 7 days for low volume, but only if that week has sends; otherwise 30. */
+export function defaultRangeDays(sentAt: number[], now = Date.now()): 7 | 30 {
+  const within = (days: number) => sentAt.filter((t) => t >= now - days * 86_400_000).length;
+  return within(30) < LOW_VOLUME && within(7) > 0 ? 7 : 30;
+}

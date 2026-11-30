@@ -100,34 +100,34 @@ export function ActivityFeed({ activities, onOpenCampaign, onOpenLead, full = fa
       {groups.length === 0 ? (
         <EmptyState compact title="No activity yet" />
       ) : (
-        <div>
+        <div className="px-5 pb-3">
           {groups.map((g) => (
             <div key={g.label}>
               {/* Day label stays visible while its events scroll past. */}
-              <h3 className="sticky top-0 z-10 bg-canvas pb-2 pt-6 text-xs font-medium text-ink-3">
+              <h3 className="sticky top-0 z-20 bg-surface pb-2 pt-5 text-xs font-medium text-ink-3">
                 {g.label}
               </h3>
-              <ul>
+              <ol className="relative">
+                {/* Spine: runs through the centre of every badge in the group. */}
+                <span className="absolute bottom-6 left-4 top-2 w-0.5 -translate-x-1/2 bg-line-strong/70" aria-hidden="true" />
                 {g.items.map((item) => (
-                  <li key={item.id} className="flex items-start gap-3 py-2.5">
-                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center text-ink-4 [&_svg]:size-3.5">
+                  <li key={item.id} className="relative flex items-center gap-4 py-2">
+                    <span className="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface text-ink-2 shadow-xs [&_svg]:size-3.5 [&_svg]:stroke-[1.5]">
                       {TYPE_ICON[item.type]}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-ui text-ink-2">{renderMessage(item.message, openerFor(item))}</span>
-                      <time
-                        dateTime={item.timestamp}
-                        title={new Date(item.timestamp).toLocaleString()}
-                        className="block text-xs tabular-nums text-ink-3"
-                      >
-                        {Date.now() - new Date(item.timestamp).getTime() < 86_400_000
-                          ? formatRelativeTime(item.timestamp)
-                          : new Date(item.timestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
-                      </time>
-                    </span>
+                    <span className="min-w-0 flex-1 text-ui text-ink-2 [overflow-wrap:anywhere]">{renderMessage(item.message, openerFor(item))}</span>
+                    <time
+                      dateTime={item.timestamp}
+                      title={new Date(item.timestamp).toLocaleString()}
+                      className="shrink-0 whitespace-nowrap text-right font-mono text-2xs tabular-nums text-ink-3"
+                    >
+                      {Date.now() - new Date(item.timestamp).getTime() < 86_400_000
+                        ? formatRelativeTime(item.timestamp)
+                        : new Date(item.timestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+                    </time>
                   </li>
                 ))}
-              </ul>
+              </ol>
             </div>
           ))}
         </div>

@@ -18,6 +18,7 @@ import { SettingsPage } from './components/settings/SettingsPage';
 import { ComposerPage } from './components/composer/ComposerPage';
 import { HeaderSlotContext } from './components/layout/PageHeader';
 import { AccountControls } from './components/layout/AccountControls';
+import { QuickOutreachModal } from './components/outreach/QuickOutreach';
 import { IconButton } from './components/ui/Button';
 
 const SIDEBAR_PREF_KEY = 'mailflow_sidebar_collapsed';
@@ -117,7 +118,9 @@ function Shell() {
         </main>
       </div>
 
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      <QuickOutreachModal />
+      {/* Toasts sit above the bulk dock while leads are selected. */}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} aboveFooter={page === 'leads' && selectedLeadIds.length > 0} />
     </div>
   );
 }

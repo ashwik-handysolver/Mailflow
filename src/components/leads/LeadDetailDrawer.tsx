@@ -2,9 +2,13 @@ import { KeyboardEvent, ReactNode, useEffect, useId, useMemo, useRef, useState }
 import { useNavigation, useWorkspace } from '../../app/WorkspaceContext';
 import { useDeliveryEvents } from '../../utils/deliveryEvents';
 import { buildEmailLog, friendlyReason } from '../../utils/emailLog';
-import { EmailStateBadge, formatWhen } from '../campaigns/EmailList';
-import { Check, Copy, MoreHorizontal, Trash2, X } from 'lucide-react';
-import { EmailActivityRecord, Lead, LeadStatus } from '../../types/outreach';
+import { formatWhen } from '../campaigns/EmailList';
+import { linkedinHref, variableKey } from '../../utils/leadSegments';
+import { SUPPORTED_VARIABLES } from '../../utils/personalization';
+import { QuickComposer } from '../outreach/QuickOutreach';
+import { Avatar } from '../ui/Misc';
+import { AlertTriangle, Check, Copy, ExternalLink, MailOpen, MoreHorizontal, Plus, Send, StickyNote, Trash2, UserPlus, X, Zap } from 'lucide-react';
+import { Lead, LeadStatus } from '../../types/outreach';
 import { isValidEmail } from '../../utils/leadHelpers';
 import { formatRelativeTime } from '../../utils/analytics';
 import { Drawer } from '../ui/Overlay';
@@ -15,94 +19,99 @@ import { Dropdown } from '../ui/Dropdown';
 import { cn } from '../../lib/cn';
 import { industryOptions, STATUS_OPTIONS } from './LeadForm';
 
-type EditableField = 'fullName' | 'email' | 'phone' | 'company' | 'roleTitle' | 'industry' | 'notes';
+type EditableField = 'fullName' | 'email' | 'phone' | 'company' | 'roleTitle' | 'industry' | 'notes' | 'linkedinUrl' | 'customFields' | 'noteLog';
 
 interface LeadDetailDrawerProps {
   lead: Lead | null;
-  emailHistory: EmailActivityRecord[];
+  /** Open with the note field focused. */
+  focusNote?: boolean;
   industries: string[];
   /** Emails used by other leads (lower-cased). */
   takenEmails: Set<string>;
   onClose: () => void;
   onUpdate: (id: string, updates: Partial<Pick<Lead, EditableField | 'status'>>) => void;
   onDelete: (lead: Lead) => void;
-  onCompose: (lead: Lead) => void;
 }
 
 export function LeadDetailDrawer(props: LeadDetailDrawerProps) {
   const { lead, onClose } = props;
+  const [busy, setBusy] = useState(false);
   return (
-    <Drawer open={Boolean(lead)} onClose={onClose} label={lead ? `Lead: ${lead.fullName}` : 'Lead'}>
-      {lead && <DrawerBody key={lead.id} {...props} lead={lead} />}
+    <Drawer open={Boolean(lead)} onClose={() => !busy && onClose()} label={lead ? `Lead: ${lead.fullName}` : 'Lead'} width="sm">
+      {lead && <DrawerBody key={lead.id} {...props} lead={lead} busy={busy} setBusy={setBusy} />}
     </Drawer>
   );
 }
 
 function DrawerBody({
   lead,
-  emailHistory,
+  focusNote,
   industries,
   takenEmails,
   onClose,
   onUpdate,
   onDelete,
-  onCompose,
-}: LeadDetailDrawerProps & { lead: Lead }) {
-  const uid = useId();
+  busy,
+  setBusy,
+}: LeadDetailDrawerProps & { lead: Lead; busy: boolean; setBusy: (b: boolean) => void }) {
+  const [quick, setQuick] = useState(false);
   const save = (field: EditableField) => (value: string) => onUpdate(lead.id, { [field]: value });
 
   return (
     <>
-      <div className="flex items-start gap-2 border-b border-line px-5 pt-4 pb-3">
-        <div className="min-w-0 flex-1">
-          <InlineEdit
-            label="Name"
-            value={lead.fullName}
-            onSave={save('fullName')}
-            validate={(v) => (v.trim() ? null : 'Name is required.')}
-            displayClassName="text-heading font-semibold text-ink"
-            inputClassName="text-heading font-semibold"
+      <div className="px-5 pb-4 pt-4">
+        <div className="flex items-start gap-3">
+          <Avatar name={lead.fullName} status={lead.status} size="lg" />
+          <div className="min-w-0 flex-1">
+            <InlineEdit
+              label="Name"
+              value={lead.fullName}
+              onSave={save('fullName')}
+              validate={(v) => (v.trim() ? null : 'Name is required.')}
+              displayClassName="text-[15px] font-semibold text-ink"
+              inputClassName="text-[15px] font-semibold"
+            />
+            <p className="truncate px-1.5 text-xs text-ink-3">{[lead.email, lead.company].filter(Boolean).join(' · ')}</p>
+          </div>
+          <Menu
+            items={[{ label: 'Delete lead', icon: <Trash2 />, destructive: true, disabled: busy, onSelect: () => onDelete(lead) }]}
+            trigger={(p) => (
+              <IconButton label="More actions" size="sm" {...p}>
+                <MoreHorizontal />
+              </IconButton>
+            )}
           />
-          <p className="truncate px-1.5 text-ui text-ink-3">
-            {[lead.roleTitle, lead.company].filter(Boolean).join(' · ') || 'No company'}
-          </p>
+          <IconButton label="Close" size="sm" onClick={onClose} disabled={busy}>
+            <X />
+          </IconButton>
         </div>
-        <Menu
-          items={[{ label: 'Delete lead', icon: <Trash2 />, destructive: true, onSelect: () => onDelete(lead) }]}
-          trigger={(p) => (
-            <IconButton label="More actions" size="sm" {...p}>
-              <MoreHorizontal />
-            </IconButton>
-          )}
-        />
-        <IconButton label="Close" size="sm" onClick={onClose}>
-          <X />
-        </IconButton>
-      </div>
-
-      <div className="flex-1 overflow-y-auto scrollbar-thin">
-        <div className="flex items-center gap-2 border-b border-line px-5 py-3">
-          <Button variant="primary" size="sm" onClick={() => onCompose(lead)}>
-            Send email
+        <div className="mt-4 flex items-center gap-2">
+          <Button
+            variant="primary"
+            className="flex-1"
+            aria-expanded={quick}
+            disabled={busy}
+            leadingIcon={<Zap className="text-orange-500 dark:text-orange-600" strokeWidth={1.75} />}
+            onClick={() => setQuick((v) => !v)}
+          >
+            Quick Outreach
           </Button>
-          <div className="ml-auto flex items-center gap-2">
-            <label htmlFor={`${uid}-status`} className="text-ui text-ink-3">
-              Status
-            </label>
-            <div className="w-[160px]">
-              <Dropdown
-                id={`${uid}-status`}
-                label="Status"
-                size="sm"
-                value={lead.status}
-                options={STATUS_OPTIONS}
-                onChange={(status: LeadStatus) => onUpdate(lead.id, { status })}
-              />
-            </div>
+          <div className="w-[150px]">
+            <Dropdown label="Status" value={lead.status} options={STATUS_OPTIONS} onChange={(status: LeadStatus) => onUpdate(lead.id, { status })} />
           </div>
         </div>
+      </div>
 
-        <section className="px-5 py-4">
+      <div className="flex-1 overflow-y-auto border-t border-line scrollbar-thin">
+        {quick && (
+          <section aria-label="Quick Outreach" className="border-b border-line bg-subtle/40 px-5 py-4">
+            <QuickComposer leads={[lead]} onBusy={setBusy} onSent={() => setQuick(false)} />
+          </section>
+        )}
+
+        <ActivityFeed lead={lead} focusNote={focusNote} onNote={(noteLog) => onUpdate(lead.id, { noteLog })} />
+
+        <section className="border-t border-line px-5 py-4">
           <h3 className="mb-1 text-xs font-medium text-ink-3">Details</h3>
           <dl>
             <FieldRow label="Email">
@@ -121,6 +130,29 @@ function DrawerBody({
             </FieldRow>
             <FieldRow label="Phone">
               <InlineEdit label="Phone" type="tel" value={lead.phone} onSave={save('phone')} copyable />
+            </FieldRow>
+            <FieldRow label="LinkedIn">
+              <div className="flex items-center">
+                <div className="min-w-0 flex-1">
+                  <InlineEdit
+                    label="LinkedIn URL"
+                    value={lead.linkedinUrl ?? ''}
+                    onSave={save('linkedinUrl')}
+                    validate={(v) => (v === '' || linkedinHref(v) ? null : 'Enter a linkedin.com address.')}
+                  />
+                </div>
+                {linkedinHref(lead.linkedinUrl ?? '') && (
+                  <a
+                    href={linkedinHref(lead.linkedinUrl ?? '')!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Open LinkedIn profile"
+                    className="rounded-md p-1.5 text-ink-3 hover:bg-subtle hover:text-ink"
+                  >
+                    <ExternalLink className="size-3.5" strokeWidth={1.5} />
+                  </a>
+                )}
+              </div>
             </FieldRow>
             <FieldRow label="Company">
               <InlineEdit label="Company" value={lead.company} onSave={save('company')} />
@@ -145,71 +177,190 @@ function DrawerBody({
           </dl>
         </section>
 
+        <CustomFields fields={lead.customFields ?? {}} onChange={(customFields) => onUpdate(lead.id, { customFields })} />
+
         <section className="border-t border-line px-5 py-4">
           <NoteBox value={lead.notes ?? ''} onSave={save('notes')} />
         </section>
-
-        <LeadEmailHistory lead={lead} fallbackCount={emailHistory.length} />
       </div>
     </>
   );
 }
 
-/** Every email sent to this lead, with what happened to it. Click one to see it in its campaign. */
-function LeadEmailHistory({ lead, fallbackCount }: { lead: Lead; fallbackCount: number }) {
+/** Extra template variables for this lead. */
+function CustomFields({ fields, onChange }: { fields: Record<string, string>; onChange: (f: Record<string, string>) => void }) {
+  const [name, setName] = useState('');
+  const [value, setValue] = useState('');
+  const key = variableKey(name);
+  const problem = !name.trim()
+    ? ''
+    : !/^[a-z]/.test(key)
+    ? 'Start the name with a letter.'
+    : (SUPPORTED_VARIABLES as readonly string[]).includes(key)
+    ? 'That name is built in.'
+    : key in fields
+    ? 'That variable already exists.'
+    : '';
+  const input = 'h-8 min-w-0 rounded-md bg-subtle px-2 text-ui text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent/40';
+  return (
+    <section className="border-t border-line px-5 py-4" aria-label="Custom variables">
+      <h3 className="text-xs font-medium text-ink-3">Custom variables</h3>
+      <p className="mt-0.5 text-xs text-ink-3">Use {'{{name}}'} style tags in a template to fill these in.</p>
+      <dl className="mt-1.5">
+        {Object.entries(fields).map(([k, v]) => (
+          <div key={k} className="group flex items-center gap-2">
+            <dt className="w-28 shrink-0 truncate font-mono text-xs text-ink-2" title={k}>
+              {k}
+            </dt>
+            <dd className="min-w-0 flex-1">
+              <InlineEdit label={k} value={v} onSave={(next) => onChange({ ...fields, [k]: next })} />
+            </dd>
+            <IconButton
+              label={'Remove ' + k}
+              size="sm"
+              onClick={() => {
+                const next = { ...fields };
+                delete next[k];
+                onChange(next);
+              }}
+            >
+              <X strokeWidth={1.5} />
+            </IconButton>
+          </div>
+        ))}
+      </dl>
+      <form
+        className="mt-2 flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!key || problem || !value.trim()) return;
+          onChange({ ...fields, [key]: value.trim() });
+          setName('');
+          setValue('');
+        }}
+      >
+        <input aria-label="Variable name" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} className={cn(input, 'w-28')} />
+        <input aria-label="Variable value" placeholder="Value" value={value} onChange={(e) => setValue(e.target.value)} className={cn(input, 'flex-1')} />
+        <Button type="submit" size="sm" disabled={!key || Boolean(problem) || !value.trim()}>
+          Add
+        </Button>
+      </form>
+      {problem && (
+        <p role="alert" className="mt-1 text-xs text-danger">
+          {problem}
+        </p>
+      )}
+    </section>
+  );
+}
+
+interface FeedItem {
+  id: string;
+  at: number;
+  icon: ReactNode;
+  title: string;
+  detail?: string;
+  bad?: boolean;
+  onOpen?: () => void;
+  onRemove?: () => void;
+}
+
+/** Sends, outcomes, opens and notes for one lead, newest first. */
+function ActivityFeed({ lead, focusNote, onNote }: { lead: Lead; focusNote?: boolean; onNote: (log: NonNullable<Lead['noteLog']>) => void }) {
   const { campaigns } = useWorkspace();
   const { navigate } = useNavigation();
   const events = useDeliveryEvents();
-  const rows = useMemo(() => buildEmailLog(campaigns, events).filter((r) => r.leadId === lead.id), [campaigns, events, lead.id]);
-  const count = rows.length || fallbackCount;
+  const [text, setText] = useState('');
+  const noteRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusNote) noteRef.current?.focus();
+  }, [focusNote]);
+
+  const items = useMemo(() => {
+    const out: FeedItem[] = [];
+    for (const r of buildEmailLog(campaigns, events)) {
+      if (r.leadId !== lead.id) continue;
+      const open = () => navigate('campaigns', { openCampaignId: r.campaignId });
+      const problem = r.state === 'bounced' || r.state === 'failed';
+      out.push({
+        id: r.id,
+        at: r.sentAt,
+        icon: problem ? <AlertTriangle /> : <Send />,
+        bad: problem,
+        title:
+          r.state === 'simulated' ? 'Simulated send' : r.state === 'failed' ? 'Failed to send' : r.state === 'bounced' ? 'Sent, then bounced' : 'Sent and delivered',
+        detail: [r.subject || '(no subject)', problem ? friendlyReason(r.reason, r.state, r.bounceType) : r.templateName].filter(Boolean).join(' · '),
+        onOpen: open,
+      });
+      if (r.openedAt)
+        out.push({ id: r.id + '-open', at: r.openedAt, icon: <MailOpen />, title: r.openCount > 1 ? 'Opened ' + r.openCount + ' times' : 'Opened', detail: r.subject, onOpen: open });
+    }
+    const log = lead.noteLog ?? [];
+    for (const n of log)
+      out.push({ id: n.id, at: new Date(n.at).getTime(), icon: <StickyNote />, title: n.text, onRemove: () => onNote(log.filter((x) => x.id !== n.id)) });
+    out.push({ id: 'added', at: new Date(lead.createdAt).getTime(), icon: <UserPlus />, title: 'Lead added' });
+    return out.sort((a, b) => b.at - a.at);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campaigns, events, lead]);
+
   return (
-    <section className="border-t border-line px-5 py-4">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-xs font-medium text-ink-3">
-          Emails <span className="tabular-nums">({count})</span>
-        </h3>
-        {rows.length > 0 && (
-          <button
-            type="button"
-            onClick={() => navigate('campaigns', { emailSearch: lead.email })}
-            className="text-xs font-medium text-accent hover:underline"
-          >
-            View in Campaigns
-          </button>
-        )}
-      </div>
-      {rows.length === 0 ? (
-        <p className="text-ui text-ink-3">No emails sent yet.</p>
-      ) : (
-        <ul className="-mx-2">
-          {rows.map((row) => {
-            const problem = row.state === 'bounced' || row.state === 'failed';
-            return (
-              <li key={row.id}>
-                <button
-                  type="button"
-                  onClick={() => navigate('campaigns', { openCampaignId: row.campaignId })}
-                  className="w-full rounded-md px-2 py-2 text-left transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none"
-                >
-                  <span className="flex items-start justify-between gap-3">
-                    <span className="min-w-0 truncate text-ui font-medium text-ink">{row.subject || '(no subject)'}</span>
-                    <EmailStateBadge row={row} />
-                  </span>
-                  <span className="mt-0.5 block truncate text-xs text-ink-3">
-                    {row.campaignName} · {formatWhen(row.sentAt)}
-                    {row.openedAt && ` · Opened ${formatWhen(row.openedAt)}`}
-                  </span>
-                  {problem && (
-                    <span className={cn('mt-0.5 block text-xs', row.state === 'failed' ? 'text-danger' : 'text-warning')}>
-                      {friendlyReason(row.reason, row.state, row.bounceType)}
-                    </span>
-                  )}
+    <section className="px-5 py-4" aria-label="Outreach activity">
+      <h3 className="text-xs font-medium text-ink-3">Outreach activity</h3>
+      <form
+        className="mt-2 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const t = text.trim();
+          if (!t) return;
+          onNote([{ id: 'note_' + Date.now(), at: new Date().toISOString(), text: t }, ...(lead.noteLog ?? [])]);
+          setText('');
+        }}
+      >
+        <input
+          ref={noteRef}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          data-autofocus={focusNote ? '' : undefined}
+          aria-label="Add a note"
+          placeholder="Add a note"
+          className="h-8 min-w-0 flex-1 rounded-md bg-subtle px-2.5 text-ui text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent/40"
+        />
+        <Button type="submit" size="sm" className="h-8!" disabled={!text.trim()} leadingIcon={<Plus strokeWidth={1.5} />}>
+          Add
+        </Button>
+      </form>
+      <ol className="mt-3">
+        {items.map((i) => (
+          <li key={i.id} className="group flex items-start gap-3 py-2">
+            <span className={cn('mt-0.5 shrink-0 [&>svg]:size-3.5 [&>svg]:stroke-[1.5]', i.bad ? 'text-danger' : 'text-ink-3')} aria-hidden="true">
+              {i.icon}
+            </span>
+            <div className="min-w-0 flex-1">
+              {i.onOpen ? (
+                <button type="button" onClick={i.onOpen} className={cn('text-left text-ui hover:underline', i.bad ? 'text-danger' : 'text-ink')}>
+                  {i.title}
                 </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+              ) : (
+                <p className="text-ui text-ink [overflow-wrap:anywhere]">{i.title}</p>
+              )}
+              {i.detail && <p className="truncate text-xs text-ink-3" title={i.detail}>{i.detail}</p>}
+            </div>
+            {i.onRemove && (
+              <button
+                type="button"
+                onClick={i.onRemove}
+                aria-label="Delete note"
+                className="rounded p-0.5 text-ink-3 hover:text-ink focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+              >
+                <X className="size-3.5" strokeWidth={1.5} />
+              </button>
+            )}
+            <time className="shrink-0 pt-0.5 text-2xs tabular-nums text-ink-3" dateTime={new Date(i.at).toISOString()}>
+              {formatWhen(i.at)}
+            </time>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -338,7 +489,7 @@ function InlineEdit({
         aria-label={`Edit ${label.toLowerCase()}`}
         className={cn(
           'min-w-0 flex-1 truncate rounded-md px-1.5 py-1 text-left text-ui hover:bg-subtle',
-          value ? 'text-ink' : 'text-ink-4',
+          value ? 'text-ink' : 'text-ink-3',
           displayClassName
         )}
       >

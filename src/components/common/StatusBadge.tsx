@@ -17,6 +17,7 @@ function StatusLabel({ color, label, title, muted }: { color: string; label: str
 export const LEAD_STATUS_COLOR: Record<LeadStatus, string> = {
   New: 'var(--color-status-new)',
   Contacted: 'var(--color-status-contacted)',
+  Replied: 'var(--color-status-replied)',
   Interested: 'var(--color-status-interested)',
   'Follow-up': 'var(--color-status-followup)',
   Converted: 'var(--color-status-converted)',

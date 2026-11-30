@@ -16,6 +16,7 @@ import { Dropdown } from '../ui/Dropdown';
 import { ConfirmDialog } from '../ui/Overlay';
 import { EmailPreview } from '../common/EmailPreview';
 import { TokenizedText } from '../common/TokenizedText';
+import { PANEL } from '../ui/Card';
 import { cn } from '../../lib/cn';
 import { TEMPLATE_CATEGORIES, TemplateEditorDialog } from './TemplateEditorDialog';
 import { TemplatePreviewDialog } from './TemplatePreviewDialog';
@@ -92,9 +93,9 @@ export function TemplatesPage() {
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] xl:gap-14">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 pb-3">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+          <div className={cn(PANEL, 'flex min-w-0 flex-col lg:sticky lg:top-6 lg:max-h-[calc(100dvh-9rem)]')}>
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line p-3">
               <Input
                 inputSize="sm"
                 type="search"
@@ -103,10 +104,10 @@ export function TemplatesPage() {
                 placeholder="Search templates"
                 aria-label="Search templates"
                 leadingIcon={<Search />}
-                className="w-full sm:w-60"
+                className="w-full"
               />
               {categoriesInUse.length > 1 && (
-                <div className="w-[170px]">
+                <div className="w-full">
                   <Dropdown
                     label="Filter by category"
                     size="sm"
@@ -138,15 +139,15 @@ export function TemplatesPage() {
                 />
               </div>
             ) : (
-              <ul className="-mx-3 space-y-0.5" aria-label="Templates">
+              <ul className="min-h-0 flex-1 divide-y divide-line overflow-y-auto scrollbar-thin" aria-label="Templates">
                 {filtered.map((t) => {
                   const active = wide && selected?.id === t.id;
                   return (
                     <li
                       key={t.id}
                       className={cn(
-                        'group relative flex items-center gap-3 rounded-lg px-3 py-3 transition-colors',
-                        active ? 'bg-subtle' : 'hover:bg-subtle/60'
+                        'group relative flex items-center gap-2 border-l-2 py-3 pl-3.5 pr-2 transition-all duration-150 ease-out',
+                        active ? 'border-l-accent bg-subtle' : 'border-l-transparent hover:bg-muted/40'
                       )}
                     >
                       <button
@@ -156,13 +157,13 @@ export function TemplatesPage() {
                         className="min-w-0 flex-1 text-left after:absolute after:inset-0"
                       >
                         <span className="flex items-baseline gap-2">
-                          <span className="truncate text-ui font-medium text-ink">{t.name}</span>
+                          <span className="min-w-0 truncate text-ui font-medium text-ink">{t.name}</span>
                           <span className="shrink-0 text-xs text-ink-3">{t.category}</span>
                         </span>
                         <span className="mt-0.5 block truncate text-ui text-ink-2">
                           <TokenizedText text={t.subject} />
                         </span>
-                        <span className="mt-0.5 block text-xs text-ink-3" title={`Updated ${formatFullDateTime(t.lastModified)}`}>
+                        <span className="mt-1 block truncate text-xs text-ink-3" title={`Updated ${formatFullDateTime(t.lastModified)}`}>
                           {describeUsage(usage.get(t.id))}
                           {t.attachments && t.attachments.length > 0 && (
                             <>
@@ -175,9 +176,6 @@ export function TemplatesPage() {
                         </span>
                       </button>
                       <div className="relative z-10 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-lg:opacity-100">
-                        <Button variant="ghost" size="sm" onClick={() => useTemplate(t)} className="max-sm:hidden">
-                          Use
-                        </Button>
                         <Menu
                           items={actionsFor(t)}
                           trigger={(p) => (
@@ -292,7 +290,8 @@ function TemplatePane({
   );
 
   return (
-    <aside aria-label={`Preview of ${template.name}`} className="lg:sticky lg:top-6 lg:self-start">
+    <aside aria-label={`Preview of ${template.name}`} className={cn(PANEL, 'min-w-0')}>
+      <div className="border-b border-line px-5 py-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="truncate text-heading font-semibold text-ink">{template.name}</h2>
@@ -338,8 +337,9 @@ function TemplatePane({
         </div>
       </div>
 
+      </div>
       <EmailPreview
-        className="mt-3"
+        className="bg-muted/30 p-3 sm:p-6"
         highlight={highlight}
         emailStyle={template.style}
         attachments={template.attachments}

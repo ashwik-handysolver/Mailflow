@@ -27,6 +27,8 @@ export interface PersonalizedEmailResult {
   previewSubjectHtml: string;
   previewBodyHtml: string;
   missingFields: TemplateVariable[];
+  /** Custom variables used by the template that this lead has no value for. */
+  missingCustom: string[];
   hasMissingFields: boolean;
   usedVariables: TemplateVariable[];
 }
@@ -98,6 +100,11 @@ export function getGracefulFallback(variable: TemplateVariable): string {
   }
 }
 
+/** Any {{variable}}: built-in ones plus each lead's custom fields. */
+const ANY_VARIABLE = /\{\{\s*([a-z][a-z0-9_]*)\s*\}\}/gi;
+const isBuiltIn = (key: string): key is TemplateVariable => (SUPPORTED_VARIABLES as readonly string[]).includes(key);
+const customValue = (lead: Partial<Lead> | null | undefined, key: string) => lead?.customFields?.[key]?.trim() ?? '';
+
 const VARIABLE_REGEX = /\{\{\s*(name|company|email|phone)\s*\}\}/gi;
 
 export function extractVariables(content: string): TemplateVariable[] {
@@ -121,10 +128,16 @@ export function personalizeEmail(
 
   const missingSet = new Set<TemplateVariable>();
   const usedSet = new Set<TemplateVariable>();
+  const missingCustom = new Set<string>();
 
   const replaceForPlainOrSend = (template: string, isHtml: boolean): string => {
-    return template.replace(VARIABLE_REGEX, (_full, rawKey: string) => {
-      const key = rawKey.toLowerCase() as TemplateVariable;
+    return template.replace(ANY_VARIABLE, (_full, rawKey: string) => {
+      const key = rawKey.toLowerCase();
+      if (!isBuiltIn(key)) {
+        const custom = customValue(lead, key);
+        if (!custom) missingCustom.add(key);
+        return isHtml ? escapeHtml(custom) : custom;
+      }
       usedSet.add(key);
       const val = getLeadFieldValue(lead, key);
       if (!val) {
@@ -140,13 +153,13 @@ export function personalizeEmail(
     if (escapePlainBase) {
       let result = '';
       let lastIdx = 0;
-      for (const match of template.matchAll(VARIABLE_REGEX)) {
+      for (const match of template.matchAll(ANY_VARIABLE)) {
         const idx = match.index ?? 0;
         result += escapeHtml(template.slice(lastIdx, idx));
-        const key = match[1].toLowerCase() as TemplateVariable;
-        const val = getLeadFieldValue(lead, key);
+        const key = match[1].toLowerCase();
+        const val = isBuiltIn(key) ? getLeadFieldValue(lead, key) : customValue(lead, key);
         if (!val) {
-          result += `<span class="missing-var-highlight" data-missing-var="${key}">[Missing ${VARIABLE_LABELS[key]}]</span>`;
+          result += `<span class="missing-var-highlight" data-missing-var="${key}">Missing ${isBuiltIn(key) ? VARIABLE_LABELS[key].toLowerCase() : key}</span>`;
         } else {
           result += `<span class="mf-var-filled" data-var="${key}">${escapeHtml(val)}</span>`;
         }
@@ -156,11 +169,11 @@ export function personalizeEmail(
       return result;
     }
 
-    return template.replace(VARIABLE_REGEX, (_full, rawKey: string) => {
-      const key = rawKey.toLowerCase() as TemplateVariable;
-      const val = getLeadFieldValue(lead, key);
+    return template.replace(ANY_VARIABLE, (_full, rawKey: string) => {
+      const key = rawKey.toLowerCase();
+      const val = isBuiltIn(key) ? getLeadFieldValue(lead, key) : customValue(lead, key);
       if (!val) {
-        return `<span class="missing-var-highlight" data-missing-var="${key}">[Missing ${VARIABLE_LABELS[key]}]</span>`;
+        return `<span class="missing-var-highlight" data-missing-var="${key}">Missing ${isBuiltIn(key) ? VARIABLE_LABELS[key].toLowerCase() : key}</span>`;
       }
       return `<span class="mf-var-filled" data-var="${key}">${escapeHtml(val)}</span>`;
     });
@@ -178,7 +191,8 @@ export function personalizeEmail(
     previewSubjectHtml,
     previewBodyHtml,
     missingFields,
-    hasMissingFields: missingFields.length > 0,
+    missingCustom: Array.from(missingCustom),
+    hasMissingFields: missingFields.length > 0 || missingCustom.size > 0,
     usedVariables: Array.from(usedSet),
   };
 }

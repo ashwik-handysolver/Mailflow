@@ -1,3 +1,5 @@
+import { LeadStatus } from '../../types/outreach';
+import { LEAD_STATUS_COLOR } from '../common/StatusBadge';
 import { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/cn';
@@ -171,9 +173,12 @@ export function Avatar({
   src,
   size = 'md',
   className,
+  status,
 }: {
   name: string;
   src?: string;
+  /** Tints the initials with the lead's status colour. */
+  status?: LeadStatus;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }) {
@@ -186,6 +191,7 @@ export function Avatar({
   return (
     <span
       aria-hidden="true"
+      style={status ? { background: `color-mix(in oklab, ${LEAD_STATUS_COLOR[status]} 16%, var(--color-surface))`, color: `color-mix(in oklab, ${LEAD_STATUS_COLOR[status]} 35%, var(--color-ink))` } : undefined}
       className={cn(
         'inline-flex items-center justify-center rounded-full font-semibold shrink-0',
         dims,

@@ -105,7 +105,7 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
             title={isCollapsed ? 'Compose email' : undefined}
             aria-label="Compose email"
             className={cn(
-              'flex w-full items-center gap-2 rounded-lg bg-ink text-sm font-medium text-canvas shadow-sm transition-all duration-150 ease-out hover:bg-ink/85 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-nav',
+              'flex w-full items-center gap-2 rounded-lg bg-ink text-sm font-medium text-canvas shadow-sm transition-all duration-150 ease-out hover:opacity-95 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-nav',
               isCollapsed ? 'h-9 justify-center' : 'h-9 justify-center px-3'
             )}
           >

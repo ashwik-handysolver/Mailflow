@@ -45,14 +45,16 @@ export interface FilterChipOption<T extends string> {
   count?: number;
 }
 
-/** Segmented filter chips with counts; empty options are disabled. */
+/** Segmented tabs with counts, used on every page. Empty options are disabled unless allowEmpty. */
 export function FilterChips<T extends string>({
   options,
   value,
   onChange,
   label,
   className,
+  allowEmpty = false,
 }: {
+  allowEmpty?: boolean;
   options: FilterChipOption<T>[];
   value: T;
   onChange: (v: T) => void;
@@ -60,7 +62,8 @@ export function FilterChips<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-wrap gap-1', className)} role="group" aria-label={label}>
+    <div className={cn('max-w-full overflow-x-auto scrollbar-none', className)}>
+    <div className="inline-flex gap-1 rounded-xl border border-line bg-muted/50 p-1" role="group" aria-label={label}>
       {options.map((o, i) => {
         const active = value === o.value;
         return (
@@ -68,18 +71,19 @@ export function FilterChips<T extends string>({
             key={o.value}
             type="button"
             aria-pressed={active}
-            disabled={o.count === 0 && i !== 0}
+            disabled={!allowEmpty && o.count === 0 && i !== 0}
             onClick={() => onChange(o.value)}
             className={cn(
-              'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default disabled:opacity-35',
-              active ? 'bg-subtle font-medium text-ink' : 'text-ink-3 enabled:hover:text-ink'
+              'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default disabled:opacity-40',
+              active ? 'bg-surface text-ink shadow-xs dark:bg-zinc-700' : 'text-ink-2 enabled:hover:text-ink'
             )}
           >
             {o.label}
-            {o.count !== undefined && <span className="tabular-nums text-ink-4">{o.count}</span>}
+            {o.count !== undefined && <span className={cn('tabular-nums', active ? 'text-ink-2' : 'text-ink-3')}>{o.count}</span>}
           </button>
         );
       })}
+    </div>
     </div>
   );
 }

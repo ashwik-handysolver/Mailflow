@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronDown, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Plus, RefreshCw, Search } from 'lucide-react';
 import { Campaign } from '../../types/outreach';
 import { useNavigation, useWorkspace } from '../../app/WorkspaceContext';
 import { supabase } from '../../lib/supabase';
@@ -10,7 +10,7 @@ import { useMailboxes } from '../../utils/mailboxes';
 import { useEmailProvider } from '../../services/emailProvider';
 import { PageContainer, PageHeader } from '../layout/PageHeader';
 import { CampaignsTable, StatusChip } from '../dashboard/CampaignsTable';
-import { CARD } from '../ui/Card';
+import { CARD, PANEL } from '../ui/Card';
 import { rateText } from '../dashboard/FunnelHero';
 import { AttachmentList } from '../common/AttachmentList';
 import { Button } from '../ui/Button';
@@ -147,16 +147,23 @@ export function CampaignsPage() {
     }
   };
 
-  const refreshAction = !provider.isSimulated && (
+  const headerActions = (
+    <>
+      {!provider.isSimulated && (
     <Button size="sm" variant="secondary" leadingIcon={<RefreshCw className={cn(checking && 'animate-spin')} />} onClick={checkNow} disabled={checking}>
       Check bounces
     </Button>
+      )}
+      <Button size="sm" variant="primary" leadingIcon={<Plus strokeWidth={1.75} />} onClick={() => openComposer()}>
+        New Campaign
+      </Button>
+    </>
   );
 
   if (campaign) {
     return (
       <PageContainer>
-        <PageHeader title="Campaigns" count={campaigns.length} actions={refreshAction} />
+        <PageHeader title="Campaigns" count={campaigns.length} actions={headerActions} />
         <CampaignDetail
           campaign={campaign}
           rows={log.filter((r) => r.campaignId === campaign.id)}
@@ -171,31 +178,19 @@ export function CampaignsPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Campaigns" count={campaigns.length} actions={refreshAction} />
+      <PageHeader title="Campaigns" count={campaigns.length} actions={headerActions} />
 
-      <div className="mb-8 flex items-center gap-6 border-b border-line" role="tablist" aria-label="Campaign views">
-        {(
-          [
-            ['campaigns', 'Campaigns', campaigns.length],
-            ['emails', 'All emails', log.length],
-          ] as const
-        ).map(([value, label, n]) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={tab === value}
-            onClick={() => setTab(value)}
-            className={cn(
-              '-mb-px inline-flex h-9 items-center gap-1.5 border-b-2 text-ui font-medium transition-colors focus-visible:outline-none focus-visible:text-ink',
-              tab === value ? 'border-accent text-ink' : 'border-transparent text-ink-3 hover:text-ink'
-            )}
-          >
-            {label}
-            <span className="tabular-nums text-ink-4">{n}</span>
-          </button>
-        ))}
-      </div>
+      <FilterChips
+        className="mb-4"
+        label="Campaign views"
+        allowEmpty
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'campaigns', label: 'Campaigns', count: campaigns.length },
+          { value: 'emails', label: 'All emails', count: log.length },
+        ]}
+      />
 
       {eventsStatus === 'error' && (
         <div className="mb-4">
@@ -214,7 +209,7 @@ export function CampaignsPage() {
           }
         />
       ) : tab === 'campaigns' ? (
-        <CampaignsTable rows={rows} onOpen={(c) => setCampaignId(c.id)} limit={25} hideTitle showSimulated emptyText="No campaigns yet" />
+        <CampaignsTable card rows={rows} onOpen={(c) => setCampaignId(c.id)} limit={25} hideTitle showSimulated emptyText="No campaigns yet" />
       ) : eventsStatus === 'loading' && log.length === 0 ? (
         <SkeletonRows rows={6} height="h-14" />
       ) : (
@@ -323,12 +318,14 @@ function AllEmails({
       </div>
 
       {f.filtered.length === 0 ? (
-        <div>
+        <div className={PANEL}>
           <EmptyState compact title={log.length === 0 ? 'No emails sent yet' : 'No emails match'} />
         </div>
       ) : (
         <>
-          <EmailList rows={shown} showCampaign {...actions} />
+          <div className={PANEL}>
+            <EmailList rows={shown} showCampaign {...actions} />
+          </div>
           {f.filtered.length > shown.length && (
             <div className="mt-3 flex items-center justify-center gap-3 text-xs text-ink-3">
               <span className="tabular-nums">
@@ -453,7 +450,7 @@ function CampaignDetail({
           </div>
         ) : (
           <>
-            <EmailList rows={simulated ? rows : shown} {...actions} />
+            <div className={PANEL}><EmailList rows={simulated ? rows : shown} {...actions} /></div>
             {!simulated && f.filtered.length > shown.length && (
               <div className="mt-3 flex justify-center">
                 <Button size="sm" variant="secondary" onClick={() => f.setLimit((n) => n + PAGE_SIZE)}>

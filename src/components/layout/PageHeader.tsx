@@ -40,7 +40,7 @@ export function PageHeader({ title, description, meta, actions, className, wide 
         </div>
         {description && <p className="mt-0.5 text-ui text-ink-3">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+      {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
   // Before the shell has mounted its header (first paint) render nothing; it re-renders immediately.

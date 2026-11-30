@@ -11,6 +11,7 @@ import {
   Underline,
   Undo2,
 } from 'lucide-react';
+import { highlightTokens } from '../../utils/tokenHighlight';
 import { TemplateVariable } from '../../types/outreach';
 import { SUPPORTED_VARIABLES, VARIABLE_LABELS } from '../../utils/personalization';
 
@@ -75,7 +76,8 @@ export function RichTextEditor({
     }
     const text = el.textContent?.trim() ?? '';
     setIsEmpty(text.length === 0 && !value.includes('<li'));
-  }, [value]);
+    return allowVariables ? highlightTokens(el) : undefined;
+  }, [value, allowVariables]);
 
   const saveSelection = () => {
     const sel = window.getSelection();

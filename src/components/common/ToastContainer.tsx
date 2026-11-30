@@ -21,7 +21,7 @@ export function ToastContainer({ toasts, onDismiss, aboveFooter = false }: Toast
     <div
       aria-live="polite"
       className={`fixed right-4 left-4 sm:right-6 sm:left-auto z-[80] flex flex-col items-end gap-2 pointer-events-none ${
-        aboveFooter ? 'bottom-20' : 'bottom-4 sm:bottom-6'
+        aboveFooter ? 'bottom-24' : 'bottom-4 sm:bottom-6'
       }`}
     >
       <AnimatePresence initial={false}>
