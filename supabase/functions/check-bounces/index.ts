@@ -1,4 +1,4 @@
-// Finds bounce notices in each sending mailbox's Gmail inbox (over IMAP, read-only:
+// Finds bounce notices in each sending mailbox's inbox (over IMAP, read-only:
 // messages are fetched with BODY.PEEK, so nothing is marked as read or changed).
 //   POST with x-cron-token          -> checks every mailbox (scheduled every 15 minutes)
 //   POST with a user's session      -> checks that user's mailboxes ("Check now" in Settings)
@@ -8,6 +8,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { ImapFlow } from 'npm:imapflow@1.0.164';
 import PostalMime from 'npm:postal-mime@2.3.2';
+import { PROVIDERS, providerOf } from './providers.ts';
 import { isOptOut } from './optOut.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 
@@ -30,7 +31,7 @@ const MAX_MESSAGE_BYTES = 256 * 1024;
 const PAUSE_MIN_SENT = 20;
 const PAUSE_RATE = 0.05;
 
-type Mailbox = { id: string; user_id: string; email: string; status: string; last_bounce_uid: number; last_bounce_uidvalidity: number | null; last_optout_uid: number; last_optout_uidvalidity: number | null };
+type Mailbox = { id: string; user_id: string; email: string; provider: string; status: string; last_bounce_uid: number; last_bounce_uidvalidity: number | null; last_optout_uid: number; last_optout_uidvalidity: number | null };
 
 function friendlyReason(code: string | null, diagnostic: string): string {
   const c = code ?? '';
@@ -107,7 +108,7 @@ async function checkMailbox(box: Mailbox) {
   if (pw.error || !pw.data) throw new Error('Stored password missing');
 
   const client = new ImapFlow({
-    host: 'imap.gmail.com',
+    host: PROVIDERS[providerOf(box.provider)].imap,
     port: 993,
     secure: true,
     auth: { user: box.email, pass: pw.data as string },
@@ -260,7 +261,7 @@ Deno.serve(async (req) => {
   try {
     let query = admin
       .from('sending_mailboxes')
-      .select('id, user_id, email, status, last_bounce_uid, last_bounce_uidvalidity, last_optout_uid, last_optout_uidvalidity')
+      .select('id, user_id, email, provider, status, last_bounce_uid, last_bounce_uidvalidity, last_optout_uid, last_optout_uidvalidity')
       .in('status', ['active', 'paused']);
 
     const cronToken = req.headers.get('x-cron-token');
@@ -283,9 +284,9 @@ Deno.serve(async (req) => {
       } catch (e) {
         const msg = String((e as Error).message ?? e);
         const friendly = /auth|credentials|login|535/i.test(msg)
-          ? "Couldn't sign in to read the inbox. Check the app password."
+          ? "Couldn't sign in to read the inbox. Check its password in Settings."
           : /IMAP|disabled|not enabled/i.test(msg)
-          ? "Couldn't read the inbox. Make sure IMAP is enabled in Gmail settings."
+          ? "Couldn't read the inbox. Make sure IMAP access is turned on for it."
           : `Couldn't read the inbox: ${msg.slice(0, 160)}`;
         await admin
           .from('sending_mailboxes')

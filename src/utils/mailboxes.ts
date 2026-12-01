@@ -2,10 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { setRealSending } from '../services/emailProvider';
 
-/** A connected sending mailbox. The app password is never part of this. */
+export type MailProvider = 'google' | 'hostinger';
+
+/** A connected sending mailbox. Its password is never part of this. */
 export interface SendingMailbox {
   id: string;
   email: string;
+  provider: MailProvider;
   display_name: string;
   reply_to: string | null;
   daily_limit: number;
@@ -20,7 +23,7 @@ export interface SendingMailbox {
 }
 
 const COLUMNS =
-  'id, email, display_name, reply_to, daily_limit, status, last_error, last_tested_at, created_at, last_bounce_check_at, last_bounce_check_error';
+  'id, email, provider, display_name, reply_to, daily_limit, status, last_error, last_tested_at, created_at, last_bounce_check_at, last_bounce_check_error';
 
 function startOfUtcDay(): string {
   const d = new Date();
@@ -66,6 +69,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 
 export function addMailbox(input: {
   email: string;
+  provider: MailProvider;
   displayName: string;
   password: string;
   dailyLimit: number;
@@ -74,7 +78,7 @@ export function addMailbox(input: {
   return call<{ mailbox: SendingMailbox }>({ action: 'add', ...input });
 }
 
-/** Logs in to Gmail with the stored password. Resolves with an error message, or null when it works. */
+/** Logs in to the provider with the stored password. Resolves with an error message, or null when it works. */
 export async function testMailbox(id: string): Promise<string | null> {
   if (!supabase) return 'Sending mailboxes need a Supabase connection.';
   const { data, error } = await supabase.functions.invoke('mailboxes', { body: { action: 'test', id } });

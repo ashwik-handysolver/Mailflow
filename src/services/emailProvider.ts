@@ -141,10 +141,10 @@ export class SimulatedEmailProvider implements EmailServiceProvider {
 const sendGapMs = () => 2000 + Math.random() * 2000;
 
 /**
- * Sends through the user's connected Gmail / Google Workspace mailboxes.
+ * Sends through the user's connected mailboxes (Google or Hostinger).
  * Personalization happens here; the "send-email" Edge Function picks the
  * mailbox, enforces daily limits and the do-not-contact list, adds the
- * unsubscribe link, and talks to Gmail over SMTP. App passwords never reach
+ * unsubscribe link, and talks to the provider over SMTP. App passwords never reach
  * the browser.
  */
 export class SmtpEmailProvider implements EmailServiceProvider {
@@ -273,7 +273,7 @@ export function setRealSending(mailboxEmails: string[] | null) {
   current =
     mailboxEmails && mailboxEmails.length > 0
       ? new SmtpEmailProvider(
-          mailboxEmails.length === 1 ? `Gmail (${mailboxEmails[0]})` : `Gmail (${mailboxEmails.length} mailboxes)`
+          mailboxEmails.length === 1 ? mailboxEmails[0] : `${mailboxEmails.length} mailboxes`
         )
       : simulator;
   listeners.forEach((l) => l());

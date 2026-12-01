@@ -4,6 +4,7 @@ import { useWorkspace } from '../../app/WorkspaceContext';
 import { SkeletonRows } from '../ui/Feedback';
 import {
   addMailbox,
+  MailProvider,
   removeMailbox,
   SendingMailbox,
   setMailboxPassword,
@@ -16,6 +17,7 @@ import { checkBouncesNow, refreshDeliveryEvents } from '../../utils/deliveryEven
 import { formatRelativeTime } from '../../utils/analytics';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { SegmentedControl } from '../ui/Misc';
 import { Field, Input } from '../ui/Field';
 import { ConfirmDialog } from '../ui/Overlay';
 
@@ -25,7 +27,7 @@ const STATUS: Record<SendingMailbox['status'], { label: string; tone: 'success' 
   error: { label: 'Needs attention', tone: 'danger' },
 };
 
-/** Gmail / Google Workspace mailboxes campaigns are sent from. Changes apply immediately. */
+/** Mailboxes campaigns are sent from. Changes apply immediately. */
 export function SendingMailboxesSetting() {
   const { mailboxes, error, refresh } = useMailboxes();
   const { addToast, applyDeliveryEvents } = useWorkspace();
@@ -65,7 +67,7 @@ export function SendingMailboxesSetting() {
       )}
       {mailboxes.length === 0 && !adding && (
         <p className="text-ui text-ink-3">
-          No mailbox connected, so campaigns run in simulation mode. Connect a Gmail or Google Workspace mailbox to send
+          No mailbox connected, so campaigns run in simulation mode. Connect a Google or Hostinger mailbox to send
           real emails.
         </p>
       )}
@@ -168,7 +170,7 @@ function MailboxRow({ mailbox: m, onChanged }: { mailbox: SendingMailbox; onChan
             </Badge>
           </div>
           <p className="mt-0.5 text-ui text-ink-3">
-            {m.display_name ? `Sends as "${m.display_name}" · ` : ''}
+            {m.provider === 'hostinger' ? 'Hostinger' : 'Google'} · {m.display_name ? `Sends as "${m.display_name}" · ` : ''}
             <span className="tabular-nums">
               {m.sentToday} of {m.daily_limit}
             </span>{' '}
@@ -220,8 +222,8 @@ function MailboxRow({ mailbox: m, onChanged }: { mailbox: SendingMailbox; onChan
               onChange={(e) => setReplyTo(e.target.value)}
             />
           </Field>
-          <Field label="New app password (optional)" htmlFor={`${uid}-pw`} hint="Only if you created a new one.">
-            <PasswordInput id={`${uid}-pw`} value={password} onChange={setPassword} />
+          <Field label={m.provider === 'hostinger' ? 'New mailbox password (optional)' : 'New app password (optional)'} htmlFor={`${uid}-pw`} hint="Only if it changed.">
+            <PasswordInput provider={m.provider} id={`${uid}-pw`} value={password} onChange={setPassword} />
           </Field>
           {formError && <p className="text-ui text-danger sm:col-span-2">{formError}</p>}
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
@@ -241,7 +243,7 @@ function MailboxRow({ mailbox: m, onChanged }: { mailbox: SendingMailbox; onChan
       <ConfirmDialog
         open={confirmRemove}
         title={`Remove ${m.email}?`}
-        description="MailFlow stops sending from it and deletes its stored app password. Sent-email history is kept."
+        description="MailFlow stops sending from it and deletes its stored password. Sent-email history is kept."
         confirmLabel="Remove"
         destructive
         loading={busy === 'remove'}
@@ -261,6 +263,8 @@ function MailboxRow({ mailbox: m, onChanged }: { mailbox: SendingMailbox; onChan
 function AddMailboxForm({ onCancel, onAdded }: { onCancel: () => void; onAdded: () => Promise<void> }) {
   const { addToast } = useWorkspace();
   const uid = useId();
+  const [provider, setProvider] = useState<MailProvider>('google');
+  const google = provider === 'google';
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
@@ -273,7 +277,8 @@ function AddMailboxForm({ onCancel, onAdded }: { onCancel: () => void; onAdded: 
     e.preventDefault();
     const n = Number(limit);
     if (!isValidEmail(email)) return setError('Enter the mailbox address, e.g. alex@yourcompany.com.');
-    if (password.replace(/\s+/g, '').length < 16) return setError('Paste the 16-character app password from Google.');
+    if (google && password.replace(/\s+/g, '').length < 16) return setError('Paste the 16-character app password from Google.');
+    if (!google && password.trim().length < 8) return setError("Enter the mailbox's password.");
     if (!Number.isInteger(n) || n < 1 || n > 2000) return setError('Daily limit must be between 1 and 2000.');
     if (replyTo.trim() && !isValidEmail(replyTo)) return setError('Enter a valid reply-to address.');
     setBusy(true);
@@ -281,6 +286,7 @@ function AddMailboxForm({ onCancel, onAdded }: { onCancel: () => void; onAdded: 
     try {
       const { mailbox } = await addMailbox({
         email: email.trim(),
+        provider,
         displayName: displayName.trim(),
         password,
         dailyLimit: n,
@@ -299,8 +305,26 @@ function AddMailboxForm({ onCancel, onAdded }: { onCancel: () => void; onAdded: 
   return (
     <form onSubmit={submit} noValidate className="space-y-4 rounded-xl bg-subtle/60 p-5">
       <div>
-        <p className="text-sm font-medium text-ink">Connect a Gmail or Google Workspace mailbox</p>
-        <p className="mt-0.5 text-ui text-ink-3">
+        <p className="text-sm font-medium text-ink">Connect a mailbox</p>
+        <div className="my-3">
+          <SegmentedControl
+            ariaLabel="Mail provider"
+            variant="pill"
+            value={provider}
+            options={[
+              { value: 'google', label: 'Google' },
+              { value: 'hostinger', label: 'Hostinger' },
+            ]}
+            onChange={(v) => {
+              setProvider(v);
+              setPassword('');
+              setError('');
+              setLimit(v === 'google' ? '50' : '20');
+            }}
+          />
+        </div>
+        {google ? (
+        <p className="text-ui text-ink-3">
           Use an{' '}
           <a
             href="https://myaccount.google.com/apppasswords"
@@ -312,6 +336,12 @@ function AddMailboxForm({ onCancel, onAdded }: { onCancel: () => void; onAdded: 
           </a>
           , not the account password. MailFlow checks it with Google, then stores it encrypted. It's never shown again.
         </p>
+        ) : (
+        <p className="text-ui text-ink-3">
+          Use the password of the mailbox itself, not your hPanel login. MailFlow checks it with Hostinger, then stores it encrypted. It's never shown
+          again.
+        </p>
+        )}
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Mailbox address" htmlFor={`${uid}-email`} required>
@@ -332,8 +362,8 @@ function AddMailboxForm({ onCancel, onAdded }: { onCancel: () => void; onAdded: 
             onChange={(e) => setDisplayName(e.target.value)}
           />
         </Field>
-        <Field label="App password" htmlFor={`${uid}-pw`} required>
-          <PasswordInput id={`${uid}-pw`} value={password} onChange={setPassword} />
+        <Field label={google ? 'App password' : 'Mailbox password'} htmlFor={`${uid}-pw`} required>
+          <PasswordInput provider={provider} id={`${uid}-pw`} value={password} onChange={setPassword} />
         </Field>
         <Field label="Daily limit" htmlFor={`${uid}-limit`} hint="Start low (20–50) for a new mailbox.">
           <Input id={`${uid}-limit`} type="number" min={1} max={2000} value={limit} onChange={(e) => setLimit(e.target.value)} />
@@ -355,7 +385,7 @@ function AddMailboxForm({ onCancel, onAdded }: { onCancel: () => void; onAdded: 
       )}
       <div className="flex gap-2">
         <Button type="submit" variant="primary" loading={busy}>
-          {busy ? 'Checking with Google…' : 'Connect mailbox'}
+          {busy ? 'Checking…' : 'Connect mailbox'}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
           Cancel
@@ -365,21 +395,21 @@ function AddMailboxForm({ onCancel, onAdded }: { onCancel: () => void; onAdded: 
   );
 }
 
-function PasswordInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+function PasswordInput({ provider, id, value, onChange }: { provider: MailProvider; id: string; value: string; onChange: (v: string) => void }) {
   const [show, setShow] = useState(false);
   return (
     <Input
       id={id}
       type={show ? 'text' : 'password'}
       autoComplete="new-password"
-      placeholder="xxxx xxxx xxxx xxxx"
+      placeholder={provider === 'google' ? 'xxxx xxxx xxxx xxxx' : ''}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       trailing={
         <button
           type="button"
           onClick={() => setShow((v) => !v)}
-          aria-label={show ? 'Hide app password' : 'Show app password'}
+          aria-label={show ? 'Hide password' : 'Show password'}
           aria-pressed={show}
           className="flex size-7 items-center justify-center rounded text-ink-4 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
