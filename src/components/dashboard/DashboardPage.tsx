@@ -349,7 +349,7 @@ export function DashboardPage() {
   const checkError = active.find((m) => m.last_bounce_check_error)?.last_bounce_check_error;
   const healthRows: HealthRow[] = !supabase
     ? [
-        { label: 'Open tracking', value: settings.openTrackingEnabled ? 'On' : 'Off', tone: 'muted' },
+        { label: 'Open tracking', value: 'Off', tone: 'muted' },
       ]
     : [
         {
@@ -365,9 +365,8 @@ export function DashboardPage() {
         },
         {
           label: 'Open tracking',
-          value: settings.openTrackingEnabled ? 'On' : 'Off',
-          tone: settings.openTrackingEnabled ? 'ok' : 'muted',
-          action: settings.openTrackingEnabled ? undefined : { label: 'Turn on', onClick: () => navigate('settings') },
+          value: 'Off',
+          tone: 'muted',
         },
       ];
   const noMailbox = supabase !== null && mailboxes !== null && active.length === 0;
@@ -422,7 +421,7 @@ export function DashboardPage() {
               series={series}
               onOpenStage={openStage}
               onEnableTracking={() => navigate('settings')}
-              trackingOn={Boolean(settings.openTrackingEnabled)}
+              trackingOn={false}
               emptyRangeLabel={shortRange(range)}
               onCompose={() => openComposer()}
               onWiderRange={preset === 90 ? undefined : () => setView({ preset: 90, range: presetRange(90) })}

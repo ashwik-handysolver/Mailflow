@@ -204,13 +204,6 @@ export function FunnelHero({
           value={tracked ? rate(cur.uniqueOpens, cur.openEligible) : '—'}
           context={tracked ? cur.uniqueOpens + ' / ' + cur.openEligible + ' opened' : trackingOn ? 'No tracked sends' : ''}
           onClick={cur.uniqueOpens > 0 ? () => onOpenStage('opened') : undefined}
-          aside={
-            tracked || trackingOn ? undefined : (
-              <button type="button" onClick={onEnableTracking} className={textLink}>
-                Turn on
-              </button>
-            )
-          }
         />
         <Kpi
           label="Bounce rate"

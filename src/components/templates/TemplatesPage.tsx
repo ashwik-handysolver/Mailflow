@@ -20,6 +20,7 @@ import { PANEL } from '../ui/Card';
 import { cn } from '../../lib/cn';
 import { TEMPLATE_CATEGORIES, TemplateEditorDialog } from './TemplateEditorDialog';
 import { TemplatePreviewDialog } from './TemplatePreviewDialog';
+import { useFromLine } from '../common/FromLine';
 
 export function TemplatesPage() {
   const ws = useWorkspace();
@@ -274,6 +275,7 @@ function TemplatePane({
   menuItems: React.ComponentProps<typeof Menu>['items'];
 }) {
   const { leads, settings } = useWorkspace();
+  const from = useFromLine();
   const [leadId, setLeadId] = useState(leads[0]?.id ?? '');
   const [highlight, setHighlight] = useState(true);
   const lead = leads.find((l) => l.id === leadId) ?? leads[0] ?? null;
@@ -343,8 +345,8 @@ function TemplatePane({
         highlight={highlight}
         emailStyle={template.style}
         attachments={template.attachments}
-        fromName={settings.senderDisplayName}
-        fromEmail={settings.senderEmail}
+        fromName={from.fromName}
+        fromEmail={from.fromEmail}
         toName={lead?.fullName}
         toEmail={lead?.email}
         subjectHtml={preview.previewSubjectHtml}

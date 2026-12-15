@@ -18,6 +18,7 @@ import { DeliveryStatusBadge } from '../../common/StatusBadge';
 import { TokenizedText } from '../../common/TokenizedText';
 import { cn } from '../../../lib/cn';
 import { RecipientPersonalization } from '../composerTypes';
+import { useFromLine } from '../../common/FromLine';
 
 export type SendState =
   | { phase: 'idle' }
@@ -52,6 +53,7 @@ export function ReviewStep({
   onEditStep,
   onRemoveInvalid,
 }: ReviewStepProps) {
+  const from = useFromLine();
   const invalid = personalizations.filter((p) => !p.validEmail);
   const missing = personalizations.filter((p) => p.validEmail && p.result.hasMissingFields);
   const missingFields = Array.from(new Set(missing.flatMap((p) => p.result.missingFields)));
@@ -86,8 +88,9 @@ export function ReviewStep({
             <TokenizedText text={subject} />
           </SummaryRow>
           <SummaryRow label="From">
-            {settings.senderDisplayName}
-            <span className="block text-xs text-ink-3">{settings.senderEmail}</span>
+            {from.fromName}
+            <span className="block text-xs text-ink-3">{from.fromEmail}</span>
+            {from.note && <span className="block text-xs text-ink-3">{from.note}</span>}
           </SummaryRow>
           <SummaryRow label="Attachments" onEdit={() => onEditStep(2)}>
             {attachments.length === 0 ? (

@@ -14,6 +14,8 @@ import { Button } from '../ui/Button';
 import { Dropdown } from '../ui/Dropdown';
 import { Avatar } from '../ui/Misc';
 import { ConfirmDialog, Dialog } from '../ui/Overlay';
+import { useFromLine } from '../common/FromLine';
+import { HumanCheck } from '../common/HumanCheck';
 
 /**
  * Template picker, preview and send for one or more leads. Used by the modal
@@ -38,6 +40,7 @@ export function QuickComposer({
   const { templates, settings, addToast } = useWorkspace();
   const { openComposer, navigate } = useNavigation();
   const provider = useEmailProvider();
+  const from = useFromLine();
   const sendCampaign = useCampaignSend();
   const [templateId, setTemplateId] = useState(initialTemplateId ?? '');
   const [index, setIndex] = useState(0);
@@ -84,7 +87,7 @@ export function QuickComposer({
         bodyHtml: template.bodyHtml,
         recipients: valid,
         files: metas.map((m) => stored.get(m.id)!),
-        emailStyle: template.style ?? 'plain',
+        emailStyle: 'plain',
         withSignature,
         onProgress: (p) => setProgress({ done: p.completed, total: p.total }),
       });
@@ -165,8 +168,8 @@ export function QuickComposer({
           )}
           <div className="max-h-72 overflow-y-auto rounded-lg bg-subtle/60 scrollbar-thin">
             <EmailPreview
-              fromName={settings.senderDisplayName}
-              fromEmail={settings.senderEmail}
+              fromName={from.fromName}
+              fromEmail={from.fromEmail}
               toName={lead.fullName}
               toEmail={lead.email}
               subjectHtml={shown.previewSubjectHtml}
@@ -175,6 +178,9 @@ export function QuickComposer({
               attachments={template?.attachments}
               emailStyle={template?.style ?? 'plain'}
             />
+          </div>
+          <div className="mt-2">
+            <HumanCheck subject={template!.subject} bodyHtml={template!.bodyHtml} attachments={template!.attachments?.length ?? 0} />
           </div>
           {gaps.leads > 0 && (
             <p className="mt-2 text-xs text-warning">

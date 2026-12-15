@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { supabase } from '../lib/supabase';
 import { setRealSending } from '../services/emailProvider';
 
@@ -48,8 +48,38 @@ export async function listMailboxes(): Promise<SendingMailbox[]> {
   return boxes.map((b) => ({ ...b, sentToday: counts.get(b.id) ?? 0 }));
 }
 
+/**
+ * Who real emails come from: the connected mailbox's name and address, exactly as the
+ * server puts them in the From line. Null when no mailbox is active (simulation).
+ */
+export interface SendingIdentity {
+  name: string;
+  email: string;
+  /** Other active mailboxes a send may use instead. */
+  others: number;
+}
+let identity: SendingIdentity | null = null;
+const identityListeners = new Set<() => void>();
+
+export function useSendingIdentity(): SendingIdentity | null {
+  return useSyncExternalStore(
+    (cb) => {
+      identityListeners.add(cb);
+      return () => identityListeners.delete(cb);
+    },
+    () => identity
+  );
+}
+
 /** Points the app at real sending when at least one mailbox is active. */
 export function applyMailboxes(boxes: SendingMailbox[]) {
+  const live = boxes.filter((b) => b.status === 'active');
+  const first = live[0];
+  const next = first ? { name: first.display_name, email: first.email, others: live.length - 1 } : null;
+  if (JSON.stringify(next) !== JSON.stringify(identity)) {
+    identity = next;
+    identityListeners.forEach((l) => l());
+  }
   const active = boxes.filter((b) => b.status === 'active').map((b) => b.email);
   setRealSending(active.length > 0 ? active : null);
 }

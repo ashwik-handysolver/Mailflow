@@ -40,7 +40,8 @@ export function EmailPreview({
   emailStyle = 'plain',
 }: EmailPreviewProps) {
   const { settings } = useWorkspace();
-  const styled = emailStyle !== 'plain';
+  // Every email is sent plain, so previews always show plain.
+  const styled = false && emailStyle !== 'plain';
   return (
     <div className={cn(className)}>
       {toolbar && <div className="pb-3">{toolbar}</div>}

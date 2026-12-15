@@ -8,7 +8,8 @@ import { extractVariables, personalizeEmail, stripHtml, VARIABLE_LABELS } from '
 import { Dialog, ConfirmDialog } from '../ui/Overlay';
 import { Button } from '../ui/Button';
 import { Dropdown } from '../ui/Dropdown';
-import { EMAIL_STYLES, EmailStyle } from '../../utils/emailTheme';
+import { EmailStyle } from '../../utils/emailTheme';
+import { HumanCheck } from '../common/HumanCheck';
 import { Field, Input } from '../ui/Field';
 import { VariableToken } from '../ui/Badge';
 import { Callout, SegmentedControl } from '../ui/Misc';
@@ -16,6 +17,7 @@ import { RichTextEditor } from '../common/RichTextEditor';
 import { SubjectInput } from '../common/SubjectInput';
 import { EmailPreview } from '../common/EmailPreview';
 import { cn } from '../../lib/cn';
+import { useFromLine } from '../common/FromLine';
 
 export const TEMPLATE_CATEGORIES: TemplateCategory[] = [
   'Outreach',
@@ -59,6 +61,7 @@ export function TemplateEditorDialog(props: TemplateEditorDialogProps) {
 
 function Editor({ template, leads, settings, onClose, onSave }: TemplateEditorDialogProps) {
   const uid = useId();
+  const from = useFromLine();
   const initial = useMemo(
     () => ({
       name: template?.name ?? '',
@@ -145,7 +148,7 @@ function Editor({ template, leads, settings, onClose, onSave }: TemplateEditorDi
           subject: values.subject.trim(),
           bodyHtml: values.bodyHtml,
           attachments: files.map((f) => f.att),
-          style: values.style,
+          style: 'plain',
         },
         files.filter((f) => f.file).map((f) => ({ id: f.att.id, file: f.file! }))
       );
@@ -222,19 +225,6 @@ function Editor({ template, leads, settings, onClose, onSave }: TemplateEditorDi
                 />
               </Field>
             </div>
-            <Field
-              label="Email style"
-              htmlFor={`${uid}-style`}
-              hint={EMAIL_STYLES.find((s) => s.value === values.style)?.description}
-            >
-              <Dropdown
-                id={`${uid}-style`}
-                label="Email style"
-                value={values.style}
-                options={EMAIL_STYLES.map((s) => ({ value: s.value, label: s.label }))}
-                onChange={(v) => set('style', v as EmailStyle)}
-              />
-            </Field>
             {showDescription ? (
               <Field label="Description" htmlFor={`${uid}-desc`} hint="Optional. Helps teammates pick the right template.">
                 <Input
@@ -321,13 +311,14 @@ function Editor({ template, leads, settings, onClose, onSave }: TemplateEditorDi
               highlight
               emailStyle={values.style}
               attachments={files.map((f) => f.att)}
-              fromName={settings.senderDisplayName}
-              fromEmail={settings.senderEmail}
+              fromName={from.fromName}
+              fromEmail={from.fromEmail}
               toName={sampleLead?.fullName}
               toEmail={sampleLead?.email}
               subjectHtml={preview.previewSubjectHtml}
               bodyHtml={preview.previewBodyHtml}
             />
+            <HumanCheck subject={values.subject} bodyHtml={values.bodyHtml} attachments={files.length} />
             <p className="flex flex-wrap items-center gap-1 text-xs leading-6 text-ink-3">
               {usedVariables.length > 0
                 ? <>Uses {usedVariables.map((v) => <VariableToken key={v} name={v} />)}</>

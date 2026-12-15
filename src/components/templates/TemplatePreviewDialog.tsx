@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { Dropdown } from '../ui/Dropdown';
 import { Badge } from '../ui/Badge';
 import { EmailPreview } from '../common/EmailPreview';
+import { useFromLine } from '../common/FromLine';
 
 interface TemplatePreviewDialogProps {
   template: EmailTemplate | null;
@@ -27,6 +28,7 @@ export function TemplatePreviewDialog({
   primaryLabel,
   onPrimary,
 }: TemplatePreviewDialogProps) {
+  const from = useFromLine();
   const [leadId, setLeadId] = useState('');
   const lead = leads.find((l) => l.id === leadId) ?? leads[0] ?? null;
 
@@ -91,8 +93,8 @@ export function TemplatePreviewDialog({
             highlight
             emailStyle={template.style}
             attachments={template.attachments}
-            fromName={settings.senderDisplayName}
-            fromEmail={settings.senderEmail}
+            fromName={from.fromName}
+            fromEmail={from.fromEmail}
             toName={lead?.fullName}
             toEmail={lead?.email}
             subjectHtml={preview.previewSubjectHtml}

@@ -45,7 +45,7 @@ export function useCampaignSend() {
       failedCount: response.failedCount,
       notify: false, // the caller shows the result itself
       simulated: response.simulated,
-      opensTracked: !response.simulated && ws.settings.openTrackingEnabled === true,
+      opensTracked: false, // open tracking is off
     });
     if (!response.simulated) void refreshDeliveryEvents().then(ws.applyDeliveryEvents);
     const sent = new Set(response.records.filter((r) => r.status === 'Sent').map((r) => r.leadId));

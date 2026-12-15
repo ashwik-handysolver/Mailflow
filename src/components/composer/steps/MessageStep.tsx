@@ -2,7 +2,8 @@ import { DragEvent, useId, useMemo, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, FilePlus2, FileText } from 'lucide-react';
 import { ATTACHMENT_LIMITS, formatBytes, PendingAttachment, toMeta } from '../../../utils/attachments';
 import { AttachmentField } from '../../common/AttachmentField';
-import { EMAIL_STYLES, EmailStyle } from '../../../utils/emailTheme';
+import { EmailStyle } from '../../../utils/emailTheme';
+import { HumanCheck } from '../../common/HumanCheck';
 import { cn } from '../../../lib/cn';
 import { EmailTemplate, TeamSettings } from '../../../types/outreach';
 import { getGracefulFallback, VARIABLE_LABELS } from '../../../utils/personalization';
@@ -15,6 +16,7 @@ import { RichTextEditor } from '../../common/RichTextEditor';
 import { SubjectInput } from '../../common/SubjectInput';
 import { EmailPreview } from '../../common/EmailPreview';
 import { RecipientPersonalization, TemplateChoice } from '../composerTypes';
+import { useFromLine } from '../../common/FromLine';
 
 export interface MessageErrors {
   subject?: string;
@@ -67,6 +69,7 @@ export function MessageStep({
   emailStyle,
   onEmailStyle,
 }: MessageStepProps) {
+  const from = useFromLine();
   const uid = useId();
   const [highlight, setHighlight] = useState(true);
   const [dragging, setDragging] = useState(false);
@@ -183,19 +186,7 @@ export function MessageStep({
           emptyHint={`or drop files here · up to ${formatBytes(ATTACHMENT_LIMITS.maxFileBytes)} each`}
         />
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="text-ui font-medium text-ink">Email style</span>
-          <div className="w-[180px]">
-            <Dropdown
-              label="Email style"
-              size="sm"
-              value={emailStyle}
-              options={EMAIL_STYLES.map((s) => ({ value: s.value, label: s.label }))}
-              onChange={(v) => onEmailStyle(v as EmailStyle)}
-            />
-          </div>
-          <span className="text-xs text-ink-3">{EMAIL_STYLES.find((s) => s.value === emailStyle)?.description}</span>
-        </div>
+        <HumanCheck subject={subject} bodyHtml={bodyHtml} attachments={attachments.length} />
 
         <Switch
           checked={includeSignature && hasSignature}
@@ -272,8 +263,8 @@ export function MessageStep({
             highlight={highlight}
             emailStyle={emailStyle}
             attachments={attachments.map((a) => toMeta(a.file))}
-            fromName={settings.senderDisplayName}
-            fromEmail={settings.senderEmail}
+            fromName={from.fromName}
+            fromEmail={from.fromEmail}
             toName={active.lead.fullName}
             toEmail={active.lead.email}
             subjectHtml={active.result.previewSubjectHtml}

@@ -16,6 +16,7 @@ import { SendingMailboxesSetting } from './SendingMailboxesSetting';
 import { DoNotContactSetting } from './DoNotContactSetting';
 import { BrandSetting } from './BrandSetting';
 import { RichTextEditor } from '../common/RichTextEditor';
+import { useFromLine } from '../common/FromLine';
 
 export function SettingsPage() {
   const { settings, updateSettings } = useWorkspace();
@@ -36,15 +37,11 @@ export function SettingsPage() {
     e.preventDefault();
     const next: typeof errors = {};
     if (!draft.userName.trim()) next.userName = 'Enter your name.';
-    if (!draft.senderDisplayName.trim()) next.senderDisplayName = 'Enter a sender name.';
-    if (!isValidEmail(draft.senderEmail)) next.senderEmail = 'Enter a valid email address.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     updateSettings({
       ...draft,
       userName: draft.userName.trim(),
-      senderDisplayName: draft.senderDisplayName.trim(),
-      senderEmail: draft.senderEmail.trim(),
     });
   };
 
@@ -119,27 +116,9 @@ export function SettingsPage() {
           <AppearanceSetting />
         </Section>
 
-        <Section id="sender" title="Sender" description="Shown in the From line of every email">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Sender name" htmlFor={id('senderDisplayName')} required error={errors.senderDisplayName}>
-              <Input
-                id={id('senderDisplayName')}
-                value={draft.senderDisplayName}
-                onChange={(e) => set('senderDisplayName', e.target.value)}
-                invalid={Boolean(errors.senderDisplayName)}
-              />
-            </Field>
-            <Field label="Sender email" htmlFor={id('senderEmail')} required error={errors.senderEmail}>
-              <Input
-                id={id('senderEmail')}
-                type="email"
-                value={draft.senderEmail}
-                onChange={(e) => set('senderEmail', e.target.value)}
-                invalid={Boolean(errors.senderEmail)}
-              />
-            </Field>
-          </div>
-          <div className="mt-4 flex flex-col gap-1.5">
+        <Section id="sender" title="Sender" description="Emails come from your connected mailbox">
+          <SenderSummary />
+          <div className="mt-5 flex flex-col gap-1.5">
             <span className="text-ui font-medium text-ink">Signature</span>
             <RichTextEditor
               value={draft.defaultSignatureHtml}
@@ -173,17 +152,12 @@ export function SettingsPage() {
               />
             </Row>
             <Row>
-              <Switch
-                checked={emailProvider.tracksEngagement && draft.openTrackingEnabled === true}
-                disabled={!emailProvider.tracksEngagement}
-                onChange={(v) => set('openTrackingEnabled', v)}
-                label="Track opens"
-                description={
-                  !emailProvider.tracksEngagement
-                    ? 'Not available yet for the connected sending method.'
-                    : 'Adds an invisible image to each email. Apple Mail can count opens that didn\'t happen, and it can slightly hurt inbox placement, so turn it on after warm-up.'
-                }
-              />
+              <div>
+                <p className="text-ui font-medium text-ink">Open tracking: off</p>
+                <p className="mt-0.5 text-xs text-ink-3">
+                  No invisible image is added to emails. That keeps them plain and helps them reach the inbox; opens aren't counted.
+                </p>
+              </div>
             </Row>
             <Row>
               <Switch
@@ -366,4 +340,31 @@ async function toAvatarDataUrl(file: File): Promise<string> {
   ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 256, 256);
   bitmap.close();
   return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+/** Read-only: the From line is set per mailbox, so there is one place to change it. */
+function SenderSummary() {
+  const from = useFromLine();
+  const connected = !from.fromEmail.startsWith('simulation');
+  return (
+    <div className="rounded-lg bg-subtle/70 px-4 py-3 text-ui">
+      <p className="text-ink">
+        {connected ? (
+          <>
+            <span className="font-medium">{from.fromName}</span> <span className="text-ink-3">&lt;{from.fromEmail}&gt;</span>
+          </>
+        ) : (
+          'No mailbox connected, so emails are only simulated.'
+        )}
+      </p>
+      {from.note && <p className="mt-0.5 text-xs text-ink-3">Sends may also come from {from.note.replace(/^or /, '')}.</p>}
+      <p className="mt-1 text-xs text-ink-3">
+        To change the name or address recipients see, edit the mailbox under{' '}
+        <a href="#mailboxes" onClick={(e) => { e.preventDefault(); document.getElementById('mailboxes')?.scrollIntoView({ behavior: 'smooth' }); }} className="font-medium text-ink underline underline-offset-2">
+          Sending mailboxes
+        </a>
+        .
+      </p>
+    </div>
+  );
 }

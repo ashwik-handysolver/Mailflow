@@ -200,11 +200,12 @@ export class SmtpEmailProvider implements EmailServiceProvider {
                 leadId: lead.id,
                 to: lead.email,
                 toName: lead.fullName,
-                trackOpens: request.settings.openTrackingEnabled === true,
+                // Open tracking is off: no invisible image is ever added.
+                trackOpens: false,
                 subject: personalized.subject,
                 html: renderStyledEmail({
                   bodyHtml: personalized.bodyHtml,
-                  style: request.emailStyle ?? 'plain',
+                  style: 'plain', // plain, personal-looking email only
                   brand: {
                     color: request.settings.brandColor,
                     logoUrl: request.settings.brandLogoUrl,

@@ -1,5 +1,6 @@
 import { LogOut, Settings } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { useEffect, useState } from 'react';
 import { useNavigation, useWorkspace } from '../../app/WorkspaceContext';
 import { cn } from '../../lib/cn';
 import { Menu } from '../ui/Menu';
@@ -12,6 +13,10 @@ export function AccountControls({ className }: { className?: string }) {
   const { page, navigate } = useNavigation();
   const { settings } = useWorkspace();
   const onSettings = page === 'settings';
+  const [login, setLogin] = useState('');
+  useEffect(() => {
+    void supabase?.auth.getUser().then(({ data }) => setLogin(data.user?.email ?? ''));
+  }, []);
 
   return (
     <div className={cn('flex shrink-0 items-center gap-2', className)}>
@@ -23,7 +28,7 @@ export function AccountControls({ className }: { className?: string }) {
             <Avatar name={settings.userName} src={settings.avatarDataUrl ?? (supabase ? undefined : avatarUrl)} size="md" />
             <div className="min-w-0">
               <p className="truncate text-ui font-medium text-ink">{settings.userName}</p>
-              <p className="truncate text-xs text-ink-3">{settings.senderEmail}</p>
+              {login && <p className="truncate text-xs text-ink-3">{login}</p>}
               {(settings.userRole || settings.teamName) && (
                 <p className="truncate text-xs text-ink-3">
                   {[settings.userRole, settings.teamName].filter(Boolean).join(' · ')}
